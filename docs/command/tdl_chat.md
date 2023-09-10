@@ -27,4 +27,4 @@ A set of chat tools
 * [tdl](tdl.md)	 - Telegram Downloader, but more than a downloader
 * [tdl chat export](tdl_chat_export.md)	 - export messages from (protected) chat for download
 * [tdl chat ls](tdl_chat_ls.md)	 - List your chats
-
+* [tdl chat users](tdl_chat_users.md)	- List of users
