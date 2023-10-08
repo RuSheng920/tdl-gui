@@ -1,5 +1,5 @@
 ---
-title: "快速开始"
+title: "入门"
 bookFlatSection: true
 weight: 10
 ---
