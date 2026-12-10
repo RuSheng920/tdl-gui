@@ -3,19 +3,17 @@ package migrate
 import (
 	"context"
 
-	"github.com/AlecAivazis/survey/v2"
 	"github.com/fatih/color"
 	"github.com/go-faster/errors"
 
 	"github.com/iyear/tdl/pkg/kv"
+	"github.com/iyear/tdl/pkg/prompt"
 )
 
 func Migrate(ctx context.Context, to map[string]string) error {
 	var confirm bool
-	if err := survey.AskOne(&survey.Confirm{
-		Message: "It will overwrite the namespace data in the destination storage, continue?",
-		Default: false,
-	}, &confirm); err != nil {
+	var err error
+	if confirm, err = prompt.Confirm("It will overwrite the namespace data in the destination storage, continue?", false, "TDL_MIGRATE"); err != nil {
 		return errors.Wrap(err, "confirm")
 	}
 	if !confirm {

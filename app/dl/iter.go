@@ -34,6 +34,11 @@ import (
 
 const tempExt = ".tmp"
 
+// staleExt is appended to a temp file whose bytes cannot be trusted for the
+// current message (the message changed, or its reported size is wrong).
+// The bytes are kept for inspection instead of being truncated away.
+const staleExt = ".tmp.stale"
+
 type fileTemplate struct {
 	DialogID     int64
 	MessageID    int
@@ -123,7 +128,7 @@ func newIter(pool dcpool.Pool, manager *peers.Manager, dialog [][]*tmessage.Dial
 func (i *iter) Next(ctx context.Context) bool {
 	select {
 	case <-ctx.Done():
-		i.err = ctx.Err()
+		i.setErr(ctx.Err())
 		return false
 	default:
 	}
@@ -259,13 +264,39 @@ func (i *iter) processSingle(ctx context.Context, message *tg.Message, from peer
 		return false, false
 	}
 
-	to, err := os.Create(path)
+	// Do not truncate an existing temp file: a previous interrupted run may
+	// have left usable bytes there, and the downloader can resume from them.
+	//
+	// resumeOffset runs before the file is opened because the "stale" branch has
+	// to rename the file away, and Windows refuses to rename a path that has an
+	// open handle without FILE_SHARE_DELETE (which os.OpenFile does not ask for).
+	resume, err := resumeOffset(ctx, path, item.Size)
+	if err != nil {
+		i.err = errors.Wrap(err, "resume offset")
+		return false, false
+	}
+
+	to, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
 	if err != nil {
 		i.err = errors.Wrap(err, "create file")
 		return false, false
 	}
+	// Drop the torn tail part left by a previous run. resumeOffset already
+	// decided how much of the file is usable; this only removes bytes past it.
+	if err = truncateTo(to, resume); err != nil {
+		_ = to.Close()
+		i.err = errors.Wrap(err, "resume offset")
+		return false, false
+	}
+	if resume > 0 {
+		logctx.From(ctx).Info("Resume download from temp file",
+			zap.Int64("dialog_id", from.ID()),
+			zap.Int("message_id", message.ID),
+			zap.Int64("offset", resume),
+			zap.Int64("size", item.Size))
+	}
 
-	i.elem <- &iterElem{
+	e := &iterElem{
 		id:         int(i.counter.Inc()),
 		logicalPos: logicalPos,
 
@@ -273,9 +304,35 @@ func (i *iter) processSingle(ctx context.Context, message *tg.Message, from peer
 		fromMsg: message,
 		file:    item,
 
-		to: to,
+		to:     to,
+		resume: resume,
+		loc:    item.InputFileLoc,
+
+		refresh: func(ctx context.Context, dc int) (tg.InputFileLocationClass, error) {
+			return i.refreshLocation(ctx, from, message.ID, dc)
+		},
 
 		opts: i.opts,
+	}
+
+	// Sending while holding i.mu (process holds it for the whole call) used to
+	// block forever when the consumer goroutine is already gone: Next already
+	// passed its own ctx check, the buffered channel fills up, and nothing
+	// drains it once wgctx is cancelled. i.mu would then never be released, so
+	// Finish/Finished/Total/DeletedIDs and dl.Run's deferred saveProgress all
+	// hang and every cancelled download leaks a goroutine.
+	select {
+	case i.elem <- e:
+	case <-ctx.Done():
+		// Nobody will ever take this element: close its file instead of
+		// leaking the handle, and make the cancellation visible to Err().
+		if cerr := to.Close(); cerr != nil {
+			logctx.From(ctx).Warn("Close unused temp file",
+				zap.String("path", path),
+				zap.Error(cerr))
+		}
+		i.err = ctx.Err()
+		return false, false
 	}
 
 	return true, false
@@ -317,12 +374,172 @@ func (i *iter) processGrouped(ctx context.Context, message *tg.Message, from pee
 	return hasValid, !hasValid
 }
 
+// resumeOffset returns how many bytes of an existing temp file can be reused.
+// The offset is aligned down to downloader.MaxPartSize because the downloader
+// writes whole parts, so a torn tail part must be dropped before continuing.
+//
+// It takes the path instead of an *os.File on purpose: when the existing file
+// is bigger than the message it is renamed away instead of truncated, and
+// Windows refuses to rename a path that has an open handle without
+// FILE_SHARE_DELETE, which os.OpenFile never asks for. Truncating the
+// alignment remainder is the caller's job (truncateTo) once the file is open.
+func resumeOffset(ctx context.Context, path string, size int64) (int64, error) {
+	st, err := os.Stat(path)
+	if err != nil {
+		if os.IsNotExist(err) { // nothing to resume from
+			return 0, nil
+		}
+		return 0, errors.Wrap(err, "stat temp file")
+	}
+
+	if st.Size() <= 0 {
+		return 0, nil
+	}
+
+	if st.Size() > size {
+		// The temp file holds more bytes than the message reports. Either the
+		// message really changed, or item.Size is transiently wrong (a photo's
+		// Sizes order is not guaranteed ascending, so GetPhotoSize can report a
+		// thumbnail size instead of the real one). Truncating to zero here used
+		// to wipe a 2 GB resume because of a 30 KB thumbnail size, silently and
+		// without a log line: keep the bytes under a .tmp.stale name instead.
+		stale := path + staleExt
+		logctx.From(ctx).Warn("Temp file is larger than the message, keeping it as stale",
+			zap.String("path", path),
+			zap.Int64("file_size", st.Size()),
+			zap.Int64("message_size", size),
+			zap.String("stale", stale))
+
+		if err = os.Remove(stale); err != nil && !os.IsNotExist(err) {
+			return 0, errors.Wrapf(err, "remove previous stale file %q", stale)
+		}
+		if err = os.Rename(path, stale); err != nil {
+			return 0, errors.Wrapf(err, "rename stale temp file to %q", stale)
+		}
+
+		return 0, nil
+	}
+
+	// Clamp instead of zeroing: never treat a file that already holds valid
+	// bytes as unusable just because the reported size is smaller.
+	off := min(st.Size(), size)
+	off -= off % downloader.MaxPartSize
+
+	return off, nil
+}
+
+// truncateTo drops everything past off, which is the torn tail part of a
+// previous interrupted run. It never truncates below off.
+func truncateTo(f *os.File, off int64) error {
+	st, err := f.Stat()
+	if err != nil {
+		return errors.Wrap(err, "stat temp file")
+	}
+	if st.Size() == off {
+		return nil
+	}
+	if err = f.Truncate(off); err != nil {
+		return errors.Wrap(err, "truncate temp file")
+	}
+
+	return nil
+}
+
+// refreshLocation re-fetches a message and returns its current file location.
+// Telegram expires file references after a while, so long downloads have to
+// refresh them instead of failing with FILE_REFERENCE_EXPIRED.
+//
+// The RPC depends on the peer type: messages.getMessages is only valid for
+// users and basic chats, while channels and supergroups require
+// channels.getMessages (which carries the channel). Calling the former for a
+// channel message fails, which made the whole Refresher path a no-op for
+// channel files: locState.refresh always errored, and every long channel
+// download died with FILE_REFERENCE_EXPIRED after maxChunkAttempts. See
+// gui/msgthumb.go for the same note on messages.getMessages.
+func (i *iter) refreshLocation(ctx context.Context, from peers.Peer, id, dc int) (tg.InputFileLocationClass, error) {
+	client := i.pool.Default(ctx)
+	if i.opts.Takeout {
+		client = i.pool.Takeout(ctx, dc)
+	}
+
+	var (
+		res tg.MessagesMessagesClass
+		err error
+	)
+
+	if p, ok := from.InputPeer().(*tg.InputPeerChannel); ok {
+		res, err = client.ChannelsGetMessages(ctx, &tg.ChannelsGetMessagesRequest{
+			Channel: &tg.InputChannel{
+				ChannelID:  p.ChannelID,
+				AccessHash: p.AccessHash,
+			},
+			ID: []tg.InputMessageClass{&tg.InputMessageID{ID: id}},
+		})
+	} else {
+		res, err = client.MessagesGetMessages(ctx, []tg.InputMessageClass{&tg.InputMessageID{ID: id}})
+	}
+	if err != nil {
+		return nil, errors.Wrapf(err, "get message %d/%d", from.ID(), id)
+	}
+
+	msg := findMessage(res, id)
+	if msg == nil {
+		return nil, errors.Errorf("message %d/%d not found", from.ID(), id)
+	}
+
+	item, ok := tmedia.GetMedia(msg)
+	if !ok {
+		return nil, errors.Errorf("message %d/%d has no media", from.ID(), id)
+	}
+
+	return item.InputFileLoc, nil
+}
+
+func findMessage(res tg.MessagesMessagesClass, id int) *tg.Message {
+	var messages []tg.MessageClass
+	switch m := res.(type) {
+	case *tg.MessagesMessages:
+		messages = m.Messages
+	case *tg.MessagesChannelMessages:
+		messages = m.Messages
+	}
+
+	for _, c := range messages {
+		if msg, ok := c.(*tg.Message); ok && msg.ID == id {
+			return msg
+		}
+	}
+
+	return nil
+}
+
 func (i *iter) Value() downloader.Elem {
 	return <-i.elem
 }
 
 func (i *iter) Err() error {
+	// process writes i.err while holding i.mu, and Next's early cancellation
+	// branch writes it through setErr, so the read has to take the lock too:
+	// the downloader calls Err() from the goroutine that drives Next.
+	i.mu.Lock()
+	defer i.mu.Unlock()
+
 	return i.err
+}
+
+// setErr records the first error the iterator hit. It is safe to call without
+// holding i.mu, which Next's early cancellation branch relies on.
+func (i *iter) setErr(err error) {
+	if err == nil {
+		return
+	}
+
+	i.mu.Lock()
+	defer i.mu.Unlock()
+
+	if i.err == nil {
+		i.err = err
+	}
 }
 
 func (i *iter) SetFinished(finished map[int]struct{}) {

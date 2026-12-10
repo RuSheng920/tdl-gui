@@ -14,9 +14,14 @@ import (
 	"github.com/iyear/tdl/pkg/utils"
 )
 
+// progress 是 up 内部的进度外壳。
+//
+// pw != nil 时是 CLI 的终端进度条；pw == nil 时是 GUI 注入的进度实现
+// （Options.Progress），此时只做收尾工作（关文件、--rm 删除）并把事件转发出去。
 type progress struct {
 	pw       pw.Writer
 	trackers *sync.Map // map[tuple]*pw.Tracker
+	delegate uploader.Progress
 }
 
 type tuple struct {
@@ -24,52 +29,83 @@ type tuple struct {
 	to   int64
 }
 
-func newProgress(p pw.Writer) *progress {
+func newProgress(p pw.Writer, delegate uploader.Progress) *progress {
 	return &progress{
 		pw:       p,
 		trackers: &sync.Map{},
+		delegate: delegate,
 	}
 }
 
 func (p *progress) OnAdd(elem uploader.Elem) {
-	tracker := prog.AppendTracker(p.pw, utils.Byte.FormatBinaryBytes, p.processMessage(elem), elem.File().Size())
-	p.trackers.Store(p.tuple(elem), tracker)
+	if p.pw != nil {
+		tracker := prog.AppendTracker(p.pw, utils.Byte.FormatBinaryBytes, p.processMessage(elem), elem.File().Size())
+		p.trackers.Store(p.tuple(elem), tracker)
+	}
+
+	if p.delegate != nil {
+		p.delegate.OnAdd(elem)
+	}
 }
 
 func (p *progress) OnUpload(elem uploader.Elem, state uploader.ProgressState) {
-	tracker, ok := p.trackers.Load(p.tuple(elem))
-	if !ok {
-		return
+	if t := p.tracker(elem); t != nil {
+		t.UpdateTotal(state.Total)
+		t.SetValue(state.Uploaded)
 	}
 
-	t := tracker.(*pw.Tracker)
-	t.UpdateTotal(state.Total)
-	t.SetValue(state.Uploaded)
+	if p.delegate != nil {
+		p.delegate.OnUpload(elem, state)
+	}
 }
 
 func (p *progress) OnDone(elem uploader.Elem, err error) {
-	tracker, ok := p.trackers.Load(p.tuple(elem))
-	if !ok {
-		return
-	}
-	t := tracker.(*pw.Tracker)
 	e := elem.(*iterElem)
+	t := p.tracker(elem)
 
-	if err := p.closeFile(e); err != nil {
-		p.fail(t, elem, errors.Wrap(err, "close file"))
+	if cerr := p.closeFile(e); cerr != nil {
+		werr := errors.Wrap(cerr, "close file")
+		p.fail(t, elem, werr)
+		p.notifyDone(elem, werr)
 		return
 	}
 
 	if err != nil {
-		p.fail(t, elem, errors.Wrap(err, "progress"))
+		werr := errors.Wrap(err, "progress")
+		p.fail(t, elem, werr)
+		p.notifyDone(elem, werr)
 		return
 	}
 
 	if e.remove {
-		if err := os.Remove(e.file.File.Name()); err != nil {
-			p.fail(t, elem, errors.Wrap(err, "remove file"))
+		if rerr := os.Remove(e.file.File.Name()); rerr != nil {
+			werr := errors.Wrap(rerr, "remove file")
+			p.fail(t, elem, werr)
+			p.notifyDone(elem, werr)
 			return
 		}
+	}
+
+	p.notifyDone(elem, nil)
+}
+
+// tracker 返回 Elem 对应的终端进度条，GUI 模式下（pw == nil）返回 nil。
+func (p *progress) tracker(elem uploader.Elem) *pw.Tracker {
+	if p.pw == nil {
+		return nil
+	}
+
+	tracker, ok := p.trackers.Load(p.tuple(elem))
+	if !ok {
+		return nil
+	}
+
+	return tracker.(*pw.Tracker)
+}
+
+func (p *progress) notifyDone(elem uploader.Elem, err error) {
+	if p.delegate != nil {
+		p.delegate.OnDone(elem, err)
 	}
 }
 
@@ -88,8 +124,12 @@ func (p *progress) closeFile(e *iterElem) error {
 }
 
 func (p *progress) fail(t *pw.Tracker, elem uploader.Elem, err error) {
-	p.pw.Log(color.RedString("%s error: %s", p.elemString(elem), err.Error()))
-	t.MarkAsErrored()
+	if p.pw != nil {
+		p.pw.Log(color.RedString("%s error: %s", p.elemString(elem), err.Error()))
+	}
+	if t != nil {
+		t.MarkAsErrored()
+	}
 }
 
 func (p *progress) tuple(elem uploader.Elem) tuple {

@@ -3,6 +3,7 @@ package uploader
 import (
 	"context"
 	"io"
+	"sync"
 	"time"
 
 	"github.com/gabriel-vasile/mimetype"
@@ -13,8 +14,10 @@ import (
 	"github.com/gotd/td/telegram/uploader"
 	"github.com/gotd/td/tg"
 	"github.com/samber/lo"
+	"go.uber.org/zap"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/iyear/tdl/core/logctx"
 	"github.com/iyear/tdl/core/util/fsutil"
 	"github.com/iyear/tdl/core/util/mediautil"
 )
@@ -41,21 +44,41 @@ func (u *Uploader) Upload(ctx context.Context, limit int) error {
 	wg, wgctx := errgroup.WithContext(ctx)
 	wg.SetLimit(limit)
 
+	var (
+		mu     sync.Mutex
+		failed []error
+	)
+
 	for u.opts.Iter.Next(wgctx) {
 		elem := u.opts.Iter.Value()
 
-		wg.Go(func() (rerr error) {
+		wg.Go(func() error {
 			u.opts.Progress.OnAdd(elem)
-			defer func() { u.opts.Progress.OnDone(elem, rerr) }()
 
-			if err := u.upload(wgctx, elem); err != nil {
+			err := u.upload(wgctx, elem)
+			if err != nil {
 				// canceled by user, so we directly return error to stop all
 				if errors.Is(err, context.Canceled) {
+					u.opts.Progress.OnDone(elem, err)
 					return errors.Wrap(err, "upload")
 				}
 
-				// don't return error, just log it
+				// don't stop other files, but report the failure to the caller
+				logctx.
+					From(ctx).
+					Error("Upload error",
+						zap.Any("element", elem),
+						zap.Error(err),
+					)
+
+				mu.Lock()
+				failed = append(failed, errors.Wrapf(err, "file %q", elemName(elem)))
+				mu.Unlock()
 			}
+
+			// Always hand the real per-file error to the progress hook: a failed
+			// file must not be reported as done.
+			u.opts.Progress.OnDone(elem, err)
 
 			return nil
 		})
@@ -65,7 +88,30 @@ func (u *Uploader) Upload(ctx context.Context, limit int) error {
 		return errors.Wrap(err, "iter")
 	}
 
-	return wg.Wait()
+	if err := wg.Wait(); err != nil {
+		return err
+	}
+
+	// Everything was uploaded or skipped, but some files failed: the caller
+	// has to know that the run was not successful. Returning nil here made
+	// gui/tasks.go mark the whole task done and toast "upload complete" over a
+	// file list full of errors.
+	if len(failed) > 0 {
+		return errors.Wrapf(errors.Join(failed...), "%d file(s) failed", len(failed))
+	}
+
+	return nil
+}
+
+// elemName returns a human-readable name of an element for logs and errors.
+func elemName(e Elem) string {
+	if f := e.File(); f != nil {
+		if name := f.Name(); name != "" {
+			return name
+		}
+	}
+
+	return "unknown"
 }
 
 func (u *Uploader) upload(ctx context.Context, elem Elem) error {

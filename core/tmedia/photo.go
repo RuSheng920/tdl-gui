@@ -32,11 +32,24 @@ func GetPhotoInfo(photo *tg.MessageMediaPhoto) (*Media, bool) {
 }
 
 func GetPhotoSize(sizes []tg.PhotoSizeClass) (string, int, bool) {
+	// A *tg.Photo with zero Sizes is a legal server value (deleted, stripped or
+	// forwarded without sizes). GetPhotoInfo reaches this from the HTTP handler
+	// goroutine with no recover, so an out-of-range index would take down the
+	// whole file-picker endpoint for that chat.
+	if len(sizes) == 0 {
+		return "", 0, false
+	}
+
 	size := sizes[len(sizes)-1]
 	switch s := size.(type) {
 	case *tg.PhotoSize:
 		return s.Type, s.Size, true
 	case *tg.PhotoSizeProgressive:
+		// Same story one level down: a progressive size may carry no byte
+		// lengths at all.
+		if len(s.Sizes) == 0 {
+			return "", 0, false
+		}
 		return s.Type, s.Sizes[len(s.Sizes)-1], true
 	}
 

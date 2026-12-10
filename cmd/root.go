@@ -102,7 +102,14 @@ func New() *cobra.Command {
 			// extension manager client proxy
 			var dialer proxy.ContextDialer = proxy.Direct
 			if p := viper.GetString(consts.FlagProxy); p != "" {
-				if t, err := netutil.NewProxy(p); err == nil {
+				t, err := netutil.NewProxy(p)
+				if err != nil {
+					// Never swallow this: a typo used to degrade into a
+					// silent direct connection, which looks exactly like
+					// "the Telegram network is down".
+					_, _ = fmt.Fprintf(os.Stderr,
+						"WARN: 代理不可用（%s），本次将直连：%v\n", netutil.Redact(p), err)
+				} else {
 					dialer = t
 				}
 			}
@@ -139,7 +146,7 @@ func New() *cobra.Command {
 
 	cmd.AddCommand(NewVersion(), NewLogin(), NewDownload(), NewForward(),
 		NewChat(), NewUpload(), NewBackup(), NewRecover(), NewMigrate(),
-		NewGen(), NewUpdate(), NewExtension(em))
+		NewGen(), NewUpdate(), NewExtension(em), NewDoctor())
 
 	// append extension command to root
 	exts, _ := em.List(context.Background(), false)

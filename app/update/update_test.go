@@ -81,10 +81,16 @@ func TestAssetNameAgainstRealRelease(t *testing.T) {
 
 func TestBinaryName(t *testing.T) {
 	assert.Equal(t, "tdl.exe", binaryName("windows"))
-	assert.Equal(t, "tdl", binaryName(runtime.GOOS))
-	if runtime.GOOS != "windows" {
-		assert.Equal(t, "tdl", binaryName(runtime.GOOS))
+	assert.Equal(t, "tdl", binaryName("linux"))
+	assert.Equal(t, "tdl", binaryName("darwin"))
+	// The whole point of binaryName is the OS suffix, so the host branch has
+	// to agree with the explicit ones above; asserting a bare "tdl" for
+	// runtime.GOOS made this test fail on every Windows machine.
+	want := "tdl"
+	if runtime.GOOS == "windows" {
+		want = "tdl.exe"
 	}
+	assert.Equal(t, want, binaryName(runtime.GOOS))
 }
 
 func TestParseChecksums(t *testing.T) {

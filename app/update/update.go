@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"atomicgo.dev/isadmin"
-	"github.com/AlecAivazis/survey/v2"
 	"github.com/Masterminds/semver/v3"
 	"github.com/fatih/color"
 	"github.com/go-faster/errors"
@@ -28,6 +27,7 @@ import (
 
 	"github.com/iyear/tdl/core/util/netutil"
 	"github.com/iyear/tdl/pkg/consts"
+	"github.com/iyear/tdl/pkg/prompt"
 )
 
 type Options struct {
@@ -97,11 +97,9 @@ func Run(ctx context.Context, opts Options) (rerr error) {
 	}
 
 	if !opts.Yes {
-		ok := false
+		var ok bool
 
-		if err = survey.AskOne(&survey.Confirm{
-			Message: fmt.Sprintf("Update to %s?", tag),
-		}, &ok); err != nil {
+		if ok, err = prompt.Confirm(fmt.Sprintf("Update to %s?", tag), true, "TDL_UPDATE"); err != nil {
 			return errors.Wrap(err, "confirm (use --yes to skip the prompt)")
 		}
 
