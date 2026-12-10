@@ -23,10 +23,8 @@ jobs:
           cache: true
       - uses: evantorrie/mott-the-tidier@v1-beta
         with:
-          # mod tidy all modules except docs(hugo module)
           gomods: |
             **/go.mod
-            -docs/go.mod
       - uses: stefanzweifel/git-auto-commit-action@v7
         with:
           commit_message: "chore(deps): tidy modules"

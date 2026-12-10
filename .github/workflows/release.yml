@@ -10,14 +10,6 @@ permissions:
   contents: write
 
 jobs:
-  homebrew:
-    runs-on: ubuntu-22.04
-    steps:
-      - name: Bump Homebrew formula
-        uses: dawidd6/action-homebrew-bump-formula@v8
-        with:
-          token: ${{ secrets.RELEASE_TOKEN }}
-          formula: telegram-downloader
   goreleaser:
     runs-on: ubuntu-22.04
     steps:
@@ -33,7 +25,9 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Get previous tag
-        run: echo "PREV_TAG=$(git describe --tags --match "v*" --abbrev=0 HEAD^)" >> $GITHUB_ENV
+        run: |
+          PREV_TAG=$(git describe --tags --match "v*" --abbrev=0 HEAD^ 2>/dev/null || true)
+          echo "PREV_TAG=${PREV_TAG}" >> "$GITHUB_ENV"
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:
@@ -41,5 +35,5 @@ jobs:
           version: v1.18.2
           args: release --rm-dist --timeout 1h
         env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GORELEASER_PREVIOUS_TAG: ${{ env.PREV_TAG }}
