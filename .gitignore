@@ -5,7 +5,6 @@ log
 downloads
 *.exe
 tdl
-.hugo_build.lock
 .DS_Store
 
 # build output: binaries, checksums, packaged installers and zips.

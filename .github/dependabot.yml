@@ -6,8 +6,11 @@
 version: 2
 updates:
   - package-ecosystem: "gomod" # See documentation for possible values
+    # 只跟子模块：根模块 app/ 引用 core/util/netcheck，而这个包还没发到
+    # core 的 tag 里，dependabot 不带 go.work 单独解析根 go.mod 必然报
+    # "module github.com/iyear/tdl/core@latest found (v0.20.4), but does not
+    # contain package github.com/iyear/tdl/core/util/netcheck"。
     directories:
-      - "/"
       - "/core"
       - "/extension"
     schedule:
