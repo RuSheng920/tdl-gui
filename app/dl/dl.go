@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/AlecAivazis/survey/v2"
 	"github.com/fatih/color"
 	"github.com/go-faster/errors"
 	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/telegram/peers"
+	pw "github.com/jedib0t/go-pretty/v6/progress"
 	"github.com/spf13/viper"
 	"go.uber.org/multierr"
 	"go.uber.org/zap"
@@ -22,6 +22,7 @@ import (
 	"github.com/iyear/tdl/pkg/consts"
 	"github.com/iyear/tdl/pkg/key"
 	"github.com/iyear/tdl/pkg/prog"
+	"github.com/iyear/tdl/pkg/prompt"
 	"github.com/iyear/tdl/pkg/tmessage"
 	"github.com/iyear/tdl/pkg/utils"
 )
@@ -45,6 +46,19 @@ type Options struct {
 	// serve
 	Serve bool
 	Port  int
+
+	// Progress 是 GUI 注入的进度实现。非 nil 时不创建终端进度条
+	// （prog.New/Render/Wait/EnablePS 全部跳过），事件直接转发给它；
+	// 临时文件重命名、resume 记账等仍由 dl 内部完成，所以 CLI 行为不受影响。
+	Progress downloader.Progress
+
+	// ResumeHook 是 GUI 用的续传提示回调：发现未完成的任务并决定续传时
+	// 回调已完成数与总数，便于界面显示「已从 x/y 续传」。CLI 传 nil。
+	ResumeHook func(finished, total int)
+
+	// Dialogs 直接指定要下载的消息（GUI 在会话里勾选文件时用），
+	// 非空时跳过 URLs/Files 的链接解析。每个元素是一组「同一个会话的若干消息」。
+	Dialogs [][]*tmessage.Dialog
 }
 
 type parser struct {
@@ -58,13 +72,18 @@ func Run(ctx context.Context, c *telegram.Client, kvd storage.Storage, opts Opti
 		tclient.NewDefaultMiddlewares(ctx, viper.GetDuration(consts.FlagReconnectTimeout))...)
 	defer multierr.AppendInvoke(&rerr, multierr.Close(pool))
 
-	parsers := []parser{
-		{Data: opts.URLs, Parser: tmessage.FromURL(ctx, pool, kvd, opts.URLs)},
-		{Data: opts.Files, Parser: tmessage.FromFile(ctx, pool, kvd, opts.Files, true)},
-	}
-	dialogs, err := collectDialogs(parsers)
-	if err != nil {
-		return err
+	// GUI 传了具体的会话+消息 ID 时直接用它，不解析链接。
+	dialogs := opts.Dialogs
+	if len(dialogs) == 0 {
+		parsers := []parser{
+			{Data: opts.URLs, Parser: tmessage.FromURL(ctx, pool, kvd, opts.URLs)},
+			{Data: opts.Files, Parser: tmessage.FromFile(ctx, pool, kvd, opts.Files, true)},
+		}
+		var err error
+		dialogs, err = collectDialogs(parsers)
+		if err != nil {
+			return err
+		}
 	}
 	logctx.From(ctx).Debug("Collect dialogs",
 		zap.Any("dialogs", dialogs))
@@ -82,7 +101,7 @@ func Run(ctx context.Context, c *telegram.Client, kvd storage.Storage, opts Opti
 
 	if !opts.Restart {
 		// resume download and ask user to continue
-		if err = resume(ctx, kvd, it, !opts.Continue); err != nil {
+		if err = resume(ctx, kvd, it, !opts.Continue, opts.ResumeHook); err != nil {
 			return err
 		}
 	} else {
@@ -97,10 +116,14 @@ func Run(ctx context.Context, c *telegram.Client, kvd storage.Storage, opts Opti
 		}
 	}()
 
-	dlProgress := prog.New(utils.Byte.FormatBinaryBytes)
-	dlProgress.SetNumTrackersExpected(it.Total())
-	if !viper.GetBool(consts.FlagDisableProgressPS) {
-		prog.EnablePS(ctx, dlProgress)
+	// GUI 注入 Progress 时不建终端进度条：prog.New/Render/Wait/EnablePS 全部跳过。
+	var dlProgress pw.Writer
+	if opts.Progress == nil {
+		dlProgress = prog.New(utils.Byte.FormatBinaryBytes)
+		dlProgress.SetNumTrackersExpected(it.Total())
+		if !viper.GetBool(consts.FlagDisableProgressPS) {
+			prog.EnablePS(ctx, dlProgress)
+		}
 	}
 
 	options := downloader.Options{
@@ -120,9 +143,13 @@ func Run(ctx context.Context, c *telegram.Client, kvd storage.Storage, opts Opti
 
 	color.Green("All files will be downloaded to '%s' dir", opts.Dir)
 
-	go dlProgress.Render()
+	if dlProgress != nil {
+		go dlProgress.Render()
+	}
 	defer func() {
-		prog.Wait(ctx, dlProgress)
+		if dlProgress != nil {
+			prog.Wait(ctx, dlProgress)
+		}
 
 		// Notify user if any messages were skipped due to deletion
 		// This is deferred to ensure it shows after progress rendering completes
@@ -154,7 +181,7 @@ func collectDialogs(parsers []parser) ([][]*tmessage.Dialog, error) {
 	return dialogs, nil
 }
 
-func resume(ctx context.Context, kvd storage.Storage, iter *iter, ask bool) error {
+func resume(ctx context.Context, kvd storage.Storage, iter *iter, ask bool, hook func(finished, total int)) error {
 	logctx.From(ctx).Debug("Check resume key",
 		zap.String("fingerprint", iter.Fingerprint()))
 
@@ -179,9 +206,7 @@ func resume(ctx context.Context, kvd storage.Storage, iter *iter, ask bool) erro
 	confirm := false
 	resumeStr := fmt.Sprintf("Found unfinished download, continue from '%d/%d'", len(finished), iter.Total())
 	if ask {
-		if err = survey.AskOne(&survey.Confirm{
-			Message: color.YellowString(resumeStr + "?"),
-		}, &confirm); err != nil {
+		if confirm, err = prompt.Confirm(color.YellowString(resumeStr+"?"), true, "TDL_RESUME"); err != nil {
 			return err
 		}
 	} else {
@@ -195,6 +220,11 @@ func resume(ctx context.Context, kvd storage.Storage, iter *iter, ask bool) erro
 	if !confirm {
 		// clear resume key
 		return kvd.Delete(ctx, key.Resume(iter.Fingerprint()))
+	}
+
+	// GUI 续传提示：只上报真实读到的完成数，由界面决定怎么显示
+	if hook != nil {
+		hook(len(finished), iter.Total())
 	}
 
 	iter.SetFinished(finished)

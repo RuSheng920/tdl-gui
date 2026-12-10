@@ -24,18 +24,68 @@ type ProgressState struct {
 type writeAt struct {
 	elem     Elem
 	progress Progress
-	partSize int
+
+	// skipDelay disables the terminal-render delay in WriteAt. It is set when
+	// neither the element nor the progress drives a terminal progress bar
+	// (the GUI injects its own Progress), so a download worker never sleeps
+	// for nothing.
+	skipDelay bool
 
 	downloaded *atomic.Int64
 }
 
-func newWriteAt(elem Elem, progress Progress, partSize int) *writeAt {
-	return &writeAt{
+// noTerminalBar is an optional interface an Elem or a Progress may implement to
+// declare that nothing renders a terminal progress bar for this download.
+//
+// The delay in WriteAt exists only so a terminal bar gets one final render
+// before a small file finishes. With no bar to render it is pure latency on
+// the download hot path, so an implementation that reports true skips it.
+type noTerminalBar interface {
+	NoTerminalProgressBar() bool
+}
+
+// writeAtOption customizes a writeAt at construction time.
+type writeAtOption func(*writeAt)
+
+// withoutRenderDelay skips the 200ms terminal-render delay for this writer.
+func withoutRenderDelay() writeAtOption {
+	return func(w *writeAt) { w.skipDelay = true }
+}
+
+// newWriteAt creates a progress-reporting WriterAt. start is the number of
+// bytes already present in the destination (the resume offset), so progress is
+// reported from start instead of zero.
+//
+// partSize is kept for call-site compatibility; the render delay no longer
+// depends on it (it used to compare the chunk length against partSize, which
+// is not "the last part").
+func newWriteAt(elem Elem, progress Progress, partSize int, start int64, opts ...writeAtOption) *writeAt {
+	_ = partSize
+
+	w := &writeAt{
 		elem:       elem,
 		progress:   progress,
-		partSize:   partSize,
-		downloaded: atomic.NewInt64(0),
+		downloaded: atomic.NewInt64(start),
 	}
+
+	if p, ok := elem.(noTerminalBar); ok && p.NoTerminalProgressBar() {
+		w.skipDelay = true
+	}
+	if p, ok := progress.(noTerminalBar); ok && p.NoTerminalProgressBar() {
+		w.skipDelay = true
+	}
+
+	for _, opt := range opts {
+		opt(w)
+	}
+
+	return w
+}
+
+// Downloaded returns how many bytes of the file are present, including the ones
+// that were already there at the resume offset.
+func (w *writeAt) Downloaded() int64 {
+	return w.downloaded.Load()
 }
 
 func (w *writeAt) WriteAt(p []byte, off int64) (int, error) {
@@ -44,11 +94,23 @@ func (w *writeAt) WriteAt(p []byte, off int64) (int, error) {
 		return 0, err
 	}
 
-	// some small files may finish too fast, terminal history may not be overwritten
-	// this is just a simple way to avoid the problem
-	if at < w.partSize { //  last part(every file only exec once)
-		time.Sleep(time.Millisecond * 200) // to ensure the progress render next time
+	// Some small files may finish too fast, terminal history may not be
+	// overwritten: sleep once, on the chunk that completes the file, so the
+	// progress bar gets a final render.
+	//
+	// The old condition compared the chunk length with partSize ("at <
+	// partSize"), which is not "the last part": on a resume it fires zero or
+	// several times per file, and it blocks a download worker for 200ms per
+	// file. The last chunk is the one that reaches the file size.
+	//
+	// An unknown size (0, legacy downloader path) has no last chunk to detect,
+	// so it never sleeps: the delay would fire on every write instead.
+	if !w.skipDelay {
+		if size := w.elem.File().Size(); size > 0 && off+int64(at) >= size {
+			time.Sleep(time.Millisecond * 200) // to ensure the progress render next time
+		}
 	}
+
 	w.progress.OnDownload(w.elem, ProgressState{
 		Downloaded: w.downloaded.Add(int64(at)),
 		Total:      w.elem.File().Size(),

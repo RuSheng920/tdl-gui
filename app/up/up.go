@@ -15,6 +15,7 @@ import (
 	"github.com/go-faster/errors"
 	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/telegram/peers"
+	pw "github.com/jedib0t/go-pretty/v6/progress"
 	"github.com/spf13/viper"
 	"go.uber.org/multierr"
 	"go.uber.org/zap"
@@ -41,6 +42,11 @@ type Options struct {
 	Remove   bool
 	Photo    bool
 	Caption  string
+
+	// Progress 是 GUI 注入的进度实现。非 nil 时不创建终端进度条
+	// （prog.New/Render/Wait/EnablePS 全部跳过），事件直接转发给它；
+	// 关文件、--rm 删除源文件等收尾仍由 up 内部完成，CLI 行为不受影响。
+	Progress uploader.Progress
 }
 
 type Env struct {
@@ -88,23 +94,29 @@ func Run(ctx context.Context, c *telegram.Client, kvd storage.Storage, opts Opti
 		return errors.Wrap(err, "get caption")
 	}
 
-	upProgress := prog.New(utils.Byte.FormatBinaryBytes)
-	upProgress.SetNumTrackersExpected(len(files))
-	if !viper.GetBool(consts.FlagDisableProgressPS) {
-		prog.EnablePS(ctx, upProgress)
+	// GUI 注入 Progress 时不建终端进度条：prog.New/Render/Wait/EnablePS 全部跳过。
+	var upProgress pw.Writer
+	if opts.Progress == nil {
+		upProgress = prog.New(utils.Byte.FormatBinaryBytes)
+		upProgress.SetNumTrackersExpected(len(files))
+		if !viper.GetBool(consts.FlagDisableProgressPS) {
+			prog.EnablePS(ctx, upProgress)
+		}
 	}
 
 	options := uploader.Options{
 		Client:   pool.Default(ctx),
 		Threads:  viper.GetInt(consts.FlagThreads),
 		Iter:     newIter(files, to, caption, opts.Chat, opts.Thread, opts.Photo, opts.Remove, viper.GetDuration(consts.FlagDelay), manager),
-		Progress: newProgress(upProgress),
+		Progress: newProgress(upProgress, opts.Progress),
 	}
 
 	up := uploader.New(options)
 
-	go upProgress.Render()
-	defer prog.Wait(ctx, upProgress)
+	if upProgress != nil {
+		go upProgress.Render()
+		defer prog.Wait(ctx, upProgress)
+	}
 
 	return up.Upload(ctx, viper.GetInt(consts.FlagLimit))
 }
