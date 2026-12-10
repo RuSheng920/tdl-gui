@@ -504,14 +504,13 @@ func (m *taskManager) flush() {
 		// "5 MB/s" 和 "0 B/s" 之间反复横跳，这里保留最近一次正速度，
 		// 直到确实停了 speedIdleReset 才归零。
 		if !t.lastAt.IsZero() {
-			// 采样窗口下限：两次 flush 挨得太近（测试里连续调用、或者
-			// pump 被立刻唤醒）时，1 字节的增量除以几微秒会算出几十 MB/s
+			// 采样窗口下限：flush 被连续调用（测试里手动连调、或 ticker 因
+			// 调度抖动提前触发）时，1 字节的增量除以几微秒会算出几十 MB/s
 			// 的假速度，把 pushSpeedThreshold 顶穿，让「小于阈值不推」失效。
-			// 窗口不到 pushInterval 时按 pushInterval 算，速度只是偏保守。
-			if dt := now.Sub(t.lastAt).Seconds(); dt > 0 {
-				if dt < pushInterval.Seconds() {
-					dt = pushInterval.Seconds()
-				}
+			// 窗口不足 pushInterval 时不重算速度、沿用上一次的值：正常 ticker
+			// 每 pushInterval 才唤醒一次，速度显示最多滞后一个 tick，
+			// 好过在界面上跳出一个假数字。
+			if dt := now.Sub(t.lastAt).Seconds(); dt >= pushInterval.Seconds() {
 				delta := done - t.lastDone
 				if delta < 0 {
 					delta = 0
@@ -523,11 +522,11 @@ func (m *taskManager) flush() {
 				case now.Sub(t.speedAt) > speedIdleReset:
 					t.Speed = 0
 				}
-				if t.Speed > 0 && total > done {
-					t.ETASec = int64(float64(total-done) / float64(t.Speed))
-				} else {
-					t.ETASec = 0
-				}
+			}
+			if t.Speed > 0 && total > done {
+				t.ETASec = int64(float64(total-done) / float64(t.Speed))
+			} else {
+				t.ETASec = 0
 			}
 		}
 		t.lastAt = now
