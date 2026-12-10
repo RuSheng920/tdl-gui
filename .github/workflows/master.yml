@@ -3,9 +3,9 @@ name: master builder
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
-    branches: [master]
+    branches: [main]
   push:
-    branches: [master]
+    branches: [main]
     paths-ignore:
       - "docs/**"
 

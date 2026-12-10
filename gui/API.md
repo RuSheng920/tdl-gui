@@ -25,7 +25,7 @@
   下载器内部走 `dl.Options.Dialogs`，不再需要 t.me 链接。
 - 前端：会话详情新增「会话文件」区，弹窗支持多选、全选、清空、加载更早消息。
 
-### 2026-12-09 0.22.0-win：修缺陷、加退出入口、便携化（本文件逐条对齐实现）
+### 2026-12-09 0.1-win：修缺陷、加退出入口、便携化（本文件逐条对齐实现）
 
 这一版把契约里**写错的和没写的**都改对了。下面是行为变化，前端与后端已同步：
 
@@ -80,12 +80,12 @@
 ## 2. REST
 
 ### 2.1 `GET /api/health`
-免鉴权。`{"ok":true,"version":"0.22.0-win","port":12345}`
+免鉴权。`{"ok":true,"version":"0.1-win","port":12345}`
 
 ### 2.2 `GET /api/state`
 ```json
 {
-  "version": "0.22.0-win",
+  "version": "0.1-win",
   "loggedIn": true,
   "connecting": false,
   "degraded": false,

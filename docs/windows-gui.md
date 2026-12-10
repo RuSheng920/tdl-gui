@@ -189,7 +189,7 @@ tdl-gui.exe dl -u https://t.me/xxx/123    :: 图形版 exe 也能直接跑 CLI
 在任意平台（Linux 交叉编译也行，不需要 Windows 机器、mingw 或 WebView2 SDK）：
 
 ```bash
-# 版本号来自仓库根的 VERSION（当前 0.22.0-win），不要用环境变量改
+# 版本号来自仓库根的 VERSION（当前 0.1-win），不要用环境变量改
 bash scripts/build-win.sh      # -> dist/tdl-gui.exe、tdl.exe、tdl-portable-x64.zip、SHA256.txt
 bash scripts/build-setup.sh    # 先跑 build-win.sh，再加一个 dist/tdl-setup-x64.exe
 ```

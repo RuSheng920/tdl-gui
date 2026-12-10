@@ -1,8 +1,8 @@
 ; tdl Windows 安装包（NSIS 3.x，Unicode）
 ;
 ; 由 scripts/build-setup.sh 调用，宏从命令行传入：
-;   /DAPP_VERSION=0.22.0-win   显示给用户的版本（来自仓库根的 VERSION）
-;   /DFILE_VERSION=0.22.0.0    PE 资源里的四段版本号（APP_VERSION 去掉 -win 后补 0）
+;   /DAPP_VERSION=0.1-win   显示给用户的版本（来自仓库根的 VERSION）
+;   /DFILE_VERSION=0.1.0.0    PE 资源里的四段版本号（APP_VERSION 去掉 -win 后补 0）
 ;   /DESTIMATED_KB=98936       「应用」里显示的占用（KB）
 ;   /DPAYLOAD=<目录>           载荷目录，文件名必须是 ASCII（见下）
 ;   /DOUTFILE=<路径>           输出的 setup.exe
@@ -135,7 +135,7 @@ Section "主程序（必需）" SEC_MAIN
   WriteRegDWORD HKLM "${UNINST_KEY}" "NoRepair" 1
   WriteRegDWORD HKLM "${UNINST_KEY}" "EstimatedSize" ${ESTIMATED_KB}
 
-  ; 0.22.0 之前的安装包把卸载项写进了 WOW6432Node（当时没有 SetRegView 64）。
+  ; 早期安装包把卸载项写进了 WOW6432Node（当时没有 SetRegView 64）。
   ; 从旧版升级上来时那条键还在，会让「设置 → 应用」里出现两个 tdl，
   ; 且旧那条的卸载程序可能指向已删除的目录。这里顺手清掉。
   SetRegView 32

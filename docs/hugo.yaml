@@ -22,7 +22,7 @@ params:
   BookRepo: https://github.com/iyear/tdl
   BookSection: "*"
   BookSearch: true # container will be mounted by docsearch
-  BookEditPath: edit/master/docs
+  BookEditPath: edit/main/docs
   BookCommitPath: commit
   BookDateFormat: 2006/01/02
   BookTranslatedOnly: true

@@ -81,7 +81,7 @@ if [ ! -x "$MAKENSIS" ] && [ ! -f "$MAKENSIS" ]; then
   exit 2
 fi
 
-# NSIS 的 VIProductVersion 只认四段数字：0.22.0-win → 0.22.0.0（后缀 -win 之类丢掉）
+# NSIS 的 VIProductVersion 只认四段数字：0.1-win → 0.1.0.0（后缀 -win 之类丢掉）
 FILE_VERSION="$(printf '%s' "$VERSION" | sed 's/[^0-9.].*$//')"
 case "$FILE_VERSION" in
   *.*.*.*) : ;;

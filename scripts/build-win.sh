@@ -47,7 +47,7 @@ cd "$ROOT"
 VERSION_FILE="$ROOT/VERSION"
 if [ ! -f "$VERSION_FILE" ]; then
   echo "build-win: 找不到 $VERSION_FILE（版本号的唯一来源）" >&2
-  echo "           创建它并写入一行版本号，例如：printf '0.22.0-win\\n' > VERSION" >&2
+  echo "           创建它并写入一行版本号，例如：printf '0.1-win\\n' > VERSION" >&2
   exit 1
 fi
 # 只取第一行，去掉首尾空白和 CR（Windows 上编辑过的文件常带 CRLF）
@@ -311,7 +311,7 @@ def u32(d, o):
 
 
 def numeric(v):
-    """把 "0.22.0-win" 截成 "0.22.0.0"（与 rsrcgen 的 numericVersion 同规则）。"""
+    """把 "0.1-win" 截成 "0.1.0.0"（与 rsrcgen 的 numericVersion 同规则）。"""
     parts, cur, field = [0, 0, 0, 0], -1, 0
     for ch in v:
         if ch.isdigit():
