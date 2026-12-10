@@ -236,7 +236,7 @@ func TestDownloadRangeFull(t *testing.T) {
 		precise, cdn = req.Precise, req.CDNSupported
 		mu.Unlock()
 
-		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, int(req.Limit))}, nil
+		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, req.Limit)}, nil
 	})
 
 	d := testDownloader()
@@ -297,7 +297,7 @@ func TestDownloadRangeResume(t *testing.T) {
 		minOff = min(minOff, req.Offset)
 		mu.Unlock()
 
-		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, int(req.Limit))}, nil
+		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, req.Limit)}, nil
 	})
 
 	d := testDownloader()
@@ -350,7 +350,7 @@ func TestFetchChunkRetriesTransientNetworkError(t *testing.T) {
 			}
 		}
 
-		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, int(req.Limit))}, nil
+		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, req.Limit)}, nil
 	})
 
 	d := testDownloader()
@@ -384,7 +384,7 @@ func TestDownloadRangePermanentFailureKeepsWrittenBytes(t *testing.T) {
 			return nil, errors.New("FILE_PART_SIZE_INVALID: permanent")
 		}
 
-		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, int(req.Limit))}, nil
+		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, req.Limit)}, nil
 	})
 
 	d := testDownloader()
@@ -432,11 +432,11 @@ func TestFetchChunkShortChunkRetried(t *testing.T) {
 			mu.Unlock()
 
 			if n == 1 {
-				return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, int(req.Limit)-1)}, nil
+				return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, req.Limit-1)}, nil
 			}
 		}
 
-		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, int(req.Limit))}, nil
+		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, req.Limit)}, nil
 	})
 
 	d := testDownloader()
@@ -466,7 +466,7 @@ func TestFetchChunkAlwaysShortFails(t *testing.T) {
 	}
 
 	f := fetchFunc(func(_ context.Context, req *tg.UploadGetFileRequest) (tg.UploadFileClass, error) {
-		need := min(int(req.Limit), size-int(req.Offset))
+		need := min(req.Limit, size-int(req.Offset))
 		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, need-1)}, nil
 	})
 
@@ -537,7 +537,7 @@ func TestFetchChunkRefreshesFileReference(t *testing.T) {
 			return nil, tgerr.New(400, tg.ErrFileReferenceExpired)
 		}
 
-		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, int(req.Limit))}, nil
+		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, req.Limit)}, nil
 	})
 
 	d := testDownloader()
@@ -720,7 +720,7 @@ func TestDownloadRangeAlignsChunkRequests(t *testing.T) {
 		}
 		mu.Unlock()
 
-		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, int(req.Limit))}, nil
+		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, req.Limit)}, nil
 	})
 
 	d := testDownloader()
@@ -750,7 +750,7 @@ func TestDownloadRangeTinyFile(t *testing.T) {
 	}
 
 	f := fetchFunc(func(_ context.Context, req *tg.UploadGetFileRequest) (tg.UploadFileClass, error) {
-		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, int(req.Limit))}, nil
+		return &tg.UploadFile{Bytes: sliceChunk(src, req.Offset, req.Limit)}, nil
 	})
 
 	d := testDownloader()

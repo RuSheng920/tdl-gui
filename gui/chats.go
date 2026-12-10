@@ -26,6 +26,9 @@ const (
 	chatCacheTTL = 120 * time.Second
 	// chatFetchTimeout 是拉一次对话列表的上限（大账号要多轮请求）。
 	chatFetchTimeout = 90 * time.Second
+	// defaultExportFilter 是导出时没给 filter 的默认表达式。
+	// tdl 的过滤表达式语法里 "true" 表示「全部命中」，交给 expr 求值。
+	defaultExportFilter = "true"
 )
 
 // chatTopic 是对话下的子话题（论坛分组）。
@@ -284,7 +287,7 @@ func (a *App) handleChatsExport(w http.ResponseWriter, r *http.Request) {
 
 	filter := strings.TrimSpace(req.Filter)
 	if filter == "" {
-		filter = "true"
+		filter = defaultExportFilter
 	}
 	if _, err := exprCompileBool(filter); err != nil {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("过滤表达式不合法：%v", err))

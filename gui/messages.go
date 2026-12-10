@@ -279,7 +279,7 @@ func convertMessage(m *tg.Message, users map[int64]*tg.User) (msgItem, bool) {
 		ID:   m.ID,
 		Date: int64(m.Date),
 		Text: summarizeText(m.Message, 90),
-		Kind: "text",
+		Kind: kindText,
 		Out:  m.Out,
 	}
 	// 相册：同一 groupedId 的相邻媒体在前端合成九宫格。
@@ -299,9 +299,9 @@ func convertMessage(m *tg.Message, users map[int64]*tg.User) (msgItem, bool) {
 
 	switch v := media.(type) {
 	case *tg.MessageMediaPhoto:
-		it.Kind = "photo"
+		it.Kind = kindPhoto
 		// Telegram 的图片一律转成 jpg，缩略图接口总能出图。
-		it.Mime = "image/jpeg"
+		it.Mime = mimeJPEG
 		it.Thumb = true
 		// HasFile 必须和下载器用同一个判据：app/dl/iter.go 调 tmedia.GetMedia，
 		// 返回 false 就只打一条 warning 跳过。这里原来先写死 HasFile=true、
@@ -413,15 +413,15 @@ func documentKind(doc *tg.Document) string {
 	}
 	switch {
 	case strings.HasPrefix(doc.MimeType, "video/"):
-		return "video"
+		return kindVideo
 	case strings.HasPrefix(doc.MimeType, "audio/"):
-		return "audio"
+		return kindAudio
 	case video:
-		return "video"
+		return kindVideo
 	case audio:
-		return "audio"
+		return kindAudio
 	default:
-		return "document"
+		return kindDocument
 	}
 }
 

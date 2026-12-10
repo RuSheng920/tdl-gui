@@ -26,6 +26,13 @@ type driveEntry struct {
 	Path string `json:"path"`
 }
 
+// openPath 的 mode 取值，同时也是 /api/open 请求体里 mode 字段的合法值。
+const (
+	openModeDir  = "dir"
+	openModeFile = "file"
+	openModeURL  = "url"
+)
+
 // fsResp 是 GET /api/fs 的响应。
 type fsResp struct {
 	Path   string       `json:"path"`
@@ -392,16 +399,16 @@ func (a *App) handleOpen(w http.ResponseWriter, r *http.Request) {
 
 	mode := strings.TrimSpace(req.Mode)
 	if mode == "" {
-		mode = "dir"
+		mode = openModeDir
 	}
 
 	switch mode {
-	case "url":
+	case openModeURL:
 		if !strings.HasPrefix(path, "http://") && !strings.HasPrefix(path, "https://") {
 			writeError(w, http.StatusBadRequest, "只支持 http/https 链接")
 			return
 		}
-	case "dir", "file":
+	case openModeDir, openModeFile:
 		if !a.allowedPath(path) {
 			logf("拒绝打开不在允许范围内的路径（mode=%s）：%s", mode, path)
 			writeError(w, http.StatusForbidden, "这个路径不在本程序允许打开的范围内（下载目录、数据目录或已有任务的目录）")
@@ -430,7 +437,7 @@ func openPath(path, mode string) error {
 
 	switch runtime.GOOS {
 	case "windows":
-		if mode == "dir" {
+		if mode == openModeDir {
 			cmd = exec.Command("explorer", path)
 		} else {
 			// rundll32 走文件关联，能正确处理带空格/中文的路径

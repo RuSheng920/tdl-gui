@@ -14,7 +14,7 @@ func TestConvertMessageText(t *testing.T) {
 	if !ok {
 		t.Fatal("纯文本消息不该被丢掉")
 	}
-	if it.Kind != "text" || it.HasFile {
+	if it.Kind != kindText || it.HasFile {
 		t.Fatalf("kind=%q hasFile=%v", it.Kind, it.HasFile)
 	}
 	if it.Text != "hello world" {
@@ -41,7 +41,7 @@ func TestConvertMessagePhoto(t *testing.T) {
 	if !ok {
 		t.Fatal("图片消息被丢掉了")
 	}
-	if it.Kind != "photo" || !it.HasFile {
+	if it.Kind != kindPhoto || !it.HasFile {
 		t.Fatalf("kind=%q hasFile=%v", it.Kind, it.HasFile)
 	}
 	if it.File != "4242.jpg" {
@@ -54,7 +54,7 @@ func TestConvertMessagePhoto(t *testing.T) {
 	if it.Width != 320 || it.Height != 240 {
 		t.Fatalf("width=%d height=%d", it.Width, it.Height)
 	}
-	if !it.Thumb || it.Mime != "image/jpeg" {
+	if !it.Thumb || it.Mime != mimeJPEG {
 		t.Fatalf("thumb=%v mime=%q", it.Thumb, it.Mime)
 	}
 }
@@ -73,7 +73,7 @@ func TestConvertMessageVideoDocument(t *testing.T) {
 	if !ok {
 		t.Fatal("文件消息被丢掉了")
 	}
-	if it.Kind != "video" || !it.HasFile {
+	if it.Kind != kindVideo || !it.HasFile {
 		t.Fatalf("kind=%q hasFile=%v", it.Kind, it.HasFile)
 	}
 	if it.File != "holiday.mp4" || it.Size != 1234567 {
@@ -255,7 +255,7 @@ func TestConvertMessagePhotoNotDownloadable(t *testing.T) {
 			t.Fatalf("%s: Size=%d，期望 0", name, it.Size)
 		}
 		// Kind/Mime/Thumb 保持原样：缩略图接口不依赖可下载尺寸。
-		if it.Kind != "photo" || it.Mime != "image/jpeg" || !it.Thumb {
+		if it.Kind != kindPhoto || it.Mime != mimeJPEG || !it.Thumb {
 			t.Fatalf("%s: kind=%q mime=%q thumb=%v", name, it.Kind, it.Mime, it.Thumb)
 		}
 	}

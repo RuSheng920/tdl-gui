@@ -77,7 +77,7 @@ func (a *App) runDoctor() []checkResult {
 	addrs, err := net.DefaultResolver.LookupHost(dnsCtx, "telegram.org")
 	dnsCancel()
 
-	dnsDetail := "telegram.org 解析正常"
+	var dnsDetail string
 	switch {
 	case err != nil:
 		dnsDetail = fmt.Sprintf("解析 telegram.org 失败：%v（tdl 直连 DC IP，域名解析失败不一定是致命的）", err)
@@ -182,8 +182,9 @@ func checkClockSkew(ctx context.Context) checkResult {
 		return checkResult{Name: name, OK: true, Detail: "跳过（响应里没有 Date 头）"}
 	}
 
-	// 用请求往返的一半补偿网络延迟
-	skew := serverTime.Add(time.Since(start) / 2).Sub(time.Now())
+	// 用请求往返的一半补偿网络延迟：把服务端时间加回半个 RTT，
+	// 再和本地当前时间比，差值就是时钟偏移（time.Until 等价于 t.Sub(time.Now())）。
+	skew := time.Until(serverTime.Add(time.Since(start) / 2))
 	abs := skew
 	if abs < 0 {
 		abs = -abs

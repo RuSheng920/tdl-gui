@@ -58,29 +58,11 @@ type WindowOptions struct {
 	NoTray bool   // true 时不放托盘图标，点 × 直接退出（--no-tray / 设置里关掉托盘）
 }
 
-// 关闭询问只挂一次的原因：SetCloseHook 是进程级的窗口过程钩子，
-// 而 runWindow 只会有一个窗口，所以用一个包级开关避免重复询问。
-var (
-	closeAskMu sync.Mutex
-	// suppressCloseAsk 为 true 时点 × 不问直接退（用户已经从菜单/按钮选了「退出」）。
-	suppressCloseAsk bool
-)
+// 关闭询问的状态（suppressCloseAsk / closeAskSuppressed）在 closeask_windows.go
+// 里实现：只有 Windows 的 SetCloseHook 会读它，跟着平台构建走才不会被 lint 判成死代码。
 
-// SuppressCloseAsk 让下一次关闭不再弹询问。
-//
-// 用途：用户主动点了界面上的「退出程序」或托盘菜单的「退出 tdl」，
-// 这时再弹一次「要留在托盘吗」就是耍人。
-func SuppressCloseAsk() {
-	closeAskMu.Lock()
-	suppressCloseAsk = true
-	closeAskMu.Unlock()
-}
-
-func closeAskSuppressed() bool {
-	closeAskMu.Lock()
-	defer closeAskMu.Unlock()
-	return suppressCloseAsk
-}
+// truthyTrue 是 truthy() 认的「真」字面量之一，也是设置项回写时用的字面量。
+const truthyTrue = "true"
 
 // errWebViewUnavailable 表示"这台机器上开不了窗口，但进程还能用浏览器跑"。
 // 平台实现返回它，RunWindow 据此决定要不要退回浏览器；其他错误直接向上抛。
@@ -182,7 +164,6 @@ const webviewFixHint = `tdl 需要 Microsoft Edge WebView2 Runtime 才能显示�
   2. 如果你只想在浏览器里用，明确指定浏览器模式：
      tdl.exe gui --browser
      或设置环境变量 TDL_GUI_BROWSER=1`
-
 
 // --- 运行模式（写进单实例锁，供第二个实例决定要不要激活窗口）----------------
 
@@ -301,7 +282,7 @@ func browserModeForced() string {
 
 func truthy(v string) bool {
 	switch strings.ToLower(strings.TrimSpace(v)) {
-	case "1", "true", "yes", "on", "browser":
+	case "1", truthyTrue, "yes", "on", "browser":
 		return true
 	}
 	return false

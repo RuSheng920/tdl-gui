@@ -449,7 +449,7 @@ func (a *App) handleLocalThumb(w http.ResponseWriter, r *http.Request) {
 	key := fmt.Sprintf("%s|%d|%d|%d", p, fi.Size(), fi.ModTime().UnixNano(), width)
 	cp := a.cachePath("localthumb", key, ".jpg")
 	if b, ok := readCached(cp); ok {
-		writeBlob(w, r, b, "image/jpeg", localThumbCacheAge)
+		writeBlob(w, r, b, mimeJPEG, localThumbCacheAge)
 		return
 	}
 
@@ -466,7 +466,7 @@ func (a *App) handleLocalThumb(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeCached(cp, buf.Bytes())
-	writeBlob(w, r, buf.Bytes(), "image/jpeg", localThumbCacheAge)
+	writeBlob(w, r, buf.Bytes(), mimeJPEG, localThumbCacheAge)
 }
 
 // handleLocalRaw 把本地文件原样发出去（支持 Range），给 <video preload="metadata"> 用。
@@ -498,7 +498,7 @@ func (a *App) handleLocalRaw(w http.ResponseWriter, r *http.Request) {
 		ctype = mime.TypeByExtension(strings.ToLower(filepath.Ext(p)))
 	}
 	if ctype == "" {
-		ctype = "application/octet-stream"
+		ctype = mimeOctetStream
 	}
 	w.Header().Set("Content-Type", ctype)
 	// ServeContent 自己处理 Range / If-Modified-Since，视频拖动进度条要用它。
@@ -532,7 +532,7 @@ func writeCached(p string, b []byte) {
 
 func writeBlob(w http.ResponseWriter, r *http.Request, b []byte, ctype string, maxAge int) {
 	if ctype == "" {
-		ctype = "application/octet-stream"
+		ctype = mimeOctetStream
 	}
 	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Cache-Control", fmt.Sprintf("public, max-age=%d", maxAge))
@@ -546,9 +546,9 @@ func writeBlob(w http.ResponseWriter, r *http.Request, b []byte, ctype string, m
 func imageType(b []byte) string {
 	switch {
 	case len(b) >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF:
-		return "image/jpeg"
+		return mimeJPEG
 	case len(b) >= 8 && b[0] == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G':
-		return "image/png"
+		return mimePNG
 	case len(b) >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' &&
 		b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P':
 		return "image/webp"
@@ -710,9 +710,9 @@ func isVideoFile(p string) bool { return videoExts[strings.ToLower(filepath.Ext(
 func mediaContentType(p string) string {
 	switch strings.ToLower(filepath.Ext(p)) {
 	case ".jpg", ".jpeg":
-		return "image/jpeg"
+		return mimeJPEG
 	case ".png":
-		return "image/png"
+		return mimePNG
 	case ".gif":
 		return "image/gif"
 	case ".webp":

@@ -138,7 +138,7 @@ func TestHandleOpenRejectsOutside(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, mode := range []string{"dir", "file"} {
+	for _, mode := range []string{openModeDir, openModeFile} {
 		body := `{"path":` + mustJSON(outside) + `,"mode":"` + mode + `"}`
 		req := httptest.NewRequest(http.MethodPost, "/api/open", strings.NewReader(body))
 		rec := httptest.NewRecorder()

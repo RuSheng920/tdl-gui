@@ -91,7 +91,7 @@ func TestCloseToTrayIsGoneButNotDropped(t *testing.T) {
 	if _, ok := raw["closeToTray"]; !ok {
 		t.Fatalf("PUT 把未知键 closeToTray 丢了：%s", onDisk)
 	}
-	if string(raw["closeToTray"]) != "true" {
+	if string(raw["closeToTray"]) != truthyTrue {
 		t.Fatalf("closeToTray 的值被改动了：%s", raw["closeToTray"])
 	}
 

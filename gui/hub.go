@@ -64,10 +64,3 @@ func (h *hub) broadcast(name string, payload any) {
 		}
 	}
 }
-
-// count 返回当前连接数（诊断用）。
-func (h *hub) count() int {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return len(h.clients)
-}

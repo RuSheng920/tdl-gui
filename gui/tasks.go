@@ -12,10 +12,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gotd/td/telegram/peers"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"
-
-	"github.com/gotd/td/telegram/peers"
 
 	"github.com/iyear/tdl/app/dl"
 	"github.com/iyear/tdl/app/up"
@@ -40,6 +39,16 @@ const (
 	// speedIdleReset 是速度显示归零前的静默时间：进度回调有间隔，
 	// 一两个 tick 没有增量不代表下载停了。
 	speedIdleReset = 2 * time.Second
+)
+
+// 任务与文件的状态取值。前后端按字面量约定（SSE task 事件的 status 字段），
+// 所以这些是接口的一部分，改动等于改协议。
+const (
+	statusQueued   = "queued"
+	statusRunning  = "running"
+	statusDone     = "done"
+	statusError    = "error"
+	statusCanceled = "canceled"
 )
 
 // taskFile 是任务里的单个文件。
@@ -162,7 +171,7 @@ func (m *taskManager) create(kind, title, dir string) *Task {
 		ID:        newTaskID(),
 		Kind:      kind,
 		Title:     title,
-		Status:    "queued",
+		Status:    statusQueued,
 		Dir:       dir,
 		CreatedAt: nowRFC3339(),
 		Files:     []taskFile{},
@@ -186,7 +195,7 @@ func (m *taskManager) trimLocked() {
 				removed = true
 				break
 			}
-			if t.Status == "done" || t.Status == "error" || t.Status == "canceled" {
+			if t.Status == statusDone || t.Status == statusError || t.Status == statusCanceled {
 				delete(m.tasks, id)
 				m.order = append(m.order[:i], m.order[i+1:]...)
 				removed = true
@@ -222,7 +231,7 @@ func (m *taskManager) schedule(kind string) {
 	var next *Task
 	for _, id := range m.order {
 		t := m.tasks[id]
-		if t != nil && t.Kind == kind && t.Status == "queued" {
+		if t != nil && t.Kind == kind && t.Status == statusQueued {
 			next = t
 			break
 		}
@@ -233,7 +242,7 @@ func (m *taskManager) schedule(kind string) {
 	}
 
 	ctx, cancel := context.WithCancel(m.app.ctx)
-	next.Status = "running"
+	next.Status = statusRunning
 	next.startedAt = time.Now()
 	next.lastAt = time.Now()
 	next.lastDone = 0
@@ -278,36 +287,36 @@ func (m *taskManager) exec(ctx context.Context, t *Task) {
 		// 以「用户点过取消」这个意图为准：取消和 run() 返回可能撞在同一瞬间
 		// （文件其实已经全部下完），只看 ctx.Err() 会把这个任务报成 canceled，
 		// 而数字还是旧的那一份。意图由 cancel() 在同一把锁里记下，这里不会漏。
-		t.Status = "canceled"
+		t.Status = statusCanceled
 		t.Error = ""
-		status = "canceled"
+		status = statusCanceled
 	case ctx.Err() != nil:
 		// 没有取消意图但 ctx 已死（进程退出、Restart）：同样按取消收尾。
-		t.Status = "canceled"
+		t.Status = statusCanceled
 		t.Error = ""
-		status = "canceled"
+		status = statusCanceled
 	case err != nil:
-		t.Status = "error"
+		t.Status = statusError
 		t.Error = err.Error()
-		status = "error"
+		status = statusError
 	default:
-		t.Status = "done"
+		t.Status = statusDone
 		t.Error = ""
-		status = "done"
+		status = statusDone
 		// 全部标记完成，避免有文件停在 running
 		for i := range t.Files {
-			if t.Files[i].Status == "running" {
-				t.Files[i].Status = "done"
+			if t.Files[i].Status == statusRunning {
+				t.Files[i].Status = statusDone
 				t.Files[i].Done = t.Files[i].Size
 			}
 		}
 	}
-	if t.Status == "done" || t.Status == "canceled" {
+	if t.Status == statusDone || t.Status == statusCanceled {
 		// flush() 只汇总 running 的任务，收尾这一次必须自己把数字补齐，
 		// 否则 doneBytes 会永远停在「最后一个文件之前」，进度条到不了 100%。
 		// canceled 以前不重算，取消那一刻的字节数会一直留在界面上。
 		//
-		// ItemsDone 只能数真实落盘的文件行（status == "done"），绝不能直接写成
+		// ItemsDone 只能数真实落盘的文件行（status == statusDone），绝不能直接写成
 		// ItemsTotal：勾选 10 条消息、其中 2 条被下载器跳过（没有可下载的媒体、
 		// 被 include/exclude 过滤、消息已删除），任务照样「成功结束」——
 		// 把跳过/失败的消息算成完成，就是在跟界面谎报「10/10」。
@@ -316,7 +325,7 @@ func (m *taskManager) exec(ctx context.Context, t *Task) {
 		for i := range t.Files {
 			total += t.Files[i].Size
 			done += t.Files[i].Done
-			if t.Files[i].Status == "done" {
+			if t.Files[i].Status == statusDone {
 				itemsDone++
 			}
 		}
@@ -337,16 +346,18 @@ func (m *taskManager) exec(ctx context.Context, t *Task) {
 		cancel()
 	}
 
-	if status == "error" {
+	if status == statusError {
 		m.log.Warn("任务失败", zap.String("kind", kind), zap.String("id", t.ID), zap.Error(err))
 	}
 
 	m.app.hub.broadcast("task", snap)
 	switch status {
-	case "done":
+	case statusDone:
 		m.app.hub.broadcast("toast", toast{Kind: "success", Msg: fmt.Sprintf("%s完成：%s", kindLabel(kind), t.Title)})
-	case "error":
+	case statusError:
 		// 多文件失败时错误可能很长，toast 只放摘要，完整内容在任务详情里。
+		// 注意 Kind 走的是 toast 的词汇（success/error/info），和任务状态
+		// （statusError）是两套词，只是字面量刚好一样，别当成同一个常量用。
 		m.app.hub.broadcast("toast", toast{Kind: "error", Msg: fmt.Sprintf("%s失败：%s", kindLabel(kind), truncateRunes(snap.Error, 160))})
 	}
 
@@ -402,12 +413,12 @@ func (m *taskManager) cancel(id string) error {
 
 	var kind string
 	switch t.Status {
-	case "queued":
-		t.Status = "canceled"
+	case statusQueued:
+		t.Status = statusCanceled
 		t.FinishedAt = nowRFC3339()
 		t.run = nil
 		kind = t.Kind
-	case "running":
+	case statusRunning:
 		// 记下取消意图：exec 收尾时以它为准，不再只看 ctx.Err()。
 		t.cancelRequested = true
 		if t.cancel != nil {
@@ -437,7 +448,7 @@ func (m *taskManager) remove(id string) error {
 	if t == nil {
 		return fmt.Errorf("任务不存在")
 	}
-	if t.Status == "running" || t.Status == "queued" {
+	if t.Status == statusRunning || t.Status == statusQueued {
 		return fmt.Errorf("任务还在进行中，请先取消")
 	}
 
@@ -473,7 +484,7 @@ func (m *taskManager) flush() {
 	var snaps []Task
 	for _, id := range m.order {
 		t := m.tasks[id]
-		if t == nil || t.Status != "running" {
+		if t == nil || t.Status != statusRunning {
 			continue
 		}
 
@@ -493,7 +504,14 @@ func (m *taskManager) flush() {
 		// "5 MB/s" 和 "0 B/s" 之间反复横跳，这里保留最近一次正速度，
 		// 直到确实停了 speedIdleReset 才归零。
 		if !t.lastAt.IsZero() {
+			// 采样窗口下限：两次 flush 挨得太近（测试里连续调用、或者
+			// pump 被立刻唤醒）时，1 字节的增量除以几微秒会算出几十 MB/s
+			// 的假速度，把 pushSpeedThreshold 顶穿，让「小于阈值不推」失效。
+			// 窗口不到 pushInterval 时按 pushInterval 算，速度只是偏保守。
 			if dt := now.Sub(t.lastAt).Seconds(); dt > 0 {
+				if dt < pushInterval.Seconds() {
+					dt = pushInterval.Seconds()
+				}
 				delta := done - t.lastDone
 				if delta < 0 {
 					delta = 0
@@ -549,21 +567,6 @@ func (m *taskManager) flush() {
 
 	for _, s := range snaps {
 		m.app.hub.broadcast("task", s)
-	}
-}
-
-func (m *taskManager) broadcastOne(id string) {
-	m.mu.Lock()
-	t := m.tasks[id]
-	var snap Task
-	ok := t != nil
-	if ok {
-		snap = t.view()
-	}
-	m.mu.Unlock()
-
-	if ok {
-		m.app.hub.broadcast("task", snap)
 	}
 }
 
@@ -656,7 +659,7 @@ func (p *downloadProgress) OnAdd(elem downloader.Elem) {
 	f := taskFile{
 		Name:   name,
 		Path:   filepath.Join(p.t.Dir, name),
-		Status: "running",
+		Status: statusRunning,
 		Size:   size,
 	}
 	// 断点续传：.tmp 里已有的字节直接算进进度，否则界面会从 0 开始显示，
@@ -702,10 +705,10 @@ func (p *downloadProgress) OnDone(elem downloader.Elem, err error) {
 
 	f := &p.t.Files[i]
 	if err != nil {
-		f.Status = "error"
+		f.Status = statusError
 		f.Err = err.Error()
 	} else {
-		f.Status = "done"
+		f.Status = statusDone
 		if f.Size > 0 {
 			f.Done = f.Size
 		}
@@ -760,7 +763,7 @@ func (p *uploadProgress) OnAdd(elem uploader.Elem) {
 	p.t.Files = append(p.t.Files, taskFile{
 		Name:   name,
 		Path:   filepath.Join(p.t.Dir, name),
-		Status: "running",
+		Status: statusRunning,
 		Size:   size,
 	})
 	// 与下载侧一致：按实际文件数取大值。原来写成 `if ItemsTotal == 0 { ItemsTotal++ }`
@@ -797,10 +800,10 @@ func (p *uploadProgress) OnDone(elem uploader.Elem, err error) {
 
 	f := &p.t.Files[i]
 	if err != nil {
-		f.Status = "error"
+		f.Status = statusError
 		f.Err = err.Error()
 	} else {
-		f.Status = "done"
+		f.Status = statusDone
 		if f.Size > 0 {
 			f.Done = f.Size
 		}

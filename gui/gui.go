@@ -320,11 +320,6 @@ func readLock(path string) *lockInfo {
 	return &info
 }
 
-// writeLock 把本实例的信息写进锁文件（覆盖之前创建的空文件）。
-func writeLock(path string, port int, token string) error {
-	return writeLockInfo(path, lockInfo{PID: os.Getpid(), Port: port, Token: token})
-}
-
 // writeLockInfo 把完整的锁信息写进锁文件。
 func writeLockInfo(path string, info lockInfo) error {
 	if info.PID == 0 {

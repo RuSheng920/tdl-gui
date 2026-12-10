@@ -82,9 +82,9 @@ func contentTypeFor(name string) string {
 	case ".json":
 		return "application/json; charset=utf-8"
 	case ".png":
-		return "image/png"
+		return mimePNG
 	case ".jpg", ".jpeg":
-		return "image/jpeg"
+		return mimeJPEG
 	case ".svg":
 		return "image/svg+xml"
 	case ".ico":
@@ -98,7 +98,7 @@ func contentTypeFor(name string) string {
 	case ".map":
 		return "application/json; charset=utf-8"
 	}
-	return "application/octet-stream"
+	return mimeOctetStream
 }
 
 // itoa 是 strconv.Itoa 的简写，避免为一个数字再引依赖。

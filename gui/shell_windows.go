@@ -36,7 +36,6 @@ var (
 	procSetForegroundWindow           = user32.NewProc("SetForegroundWindow")
 	procGetWindowThreadProcessId      = user32.NewProc("GetWindowThreadProcessId")
 	procGetDpiForSystem               = user32.NewProc("GetDpiForSystem")
-	procGetDpiForWindow               = user32.NewProc("GetDpiForWindow")
 	gdi32                             = windows.NewLazySystemDLL("gdi32.dll")
 	procGetDeviceCaps                 = gdi32.NewProc("GetDeviceCaps")
 	procGetDC                         = user32.NewProc("GetDC")
@@ -266,31 +265,22 @@ func startTrayIcon(w webview2.WebView, opt WindowOptions, started time.Time) {
 		}
 
 		setCurrentTray(t)
-		setTrayActions(
-			func() { // 左键单击图标：把窗口叫回来
-				logf("托盘图标左键 → 显示主窗口")
+		setTrayActions(func(id int) {
+			switch id {
+			case trayCmdShow:
+				logf("托盘图标/菜单 → 显示主窗口")
 				w.Dispatch(func() {
 					w.ShowWindow(true)
 					_, _, _ = procSetForegroundWindow.Call(hwnd)
 				})
-			},
-			func(id int) {
-				switch id {
-				case trayCmdShow:
-					logf("托盘菜单 → 显示主窗口")
-					w.Dispatch(func() {
-						w.ShowWindow(true)
-						_, _, _ = procSetForegroundWindow.Call(hwnd)
-					})
-				case trayCmdHide:
-					logf("托盘菜单 → 隐藏到托盘")
-					w.Dispatch(func() { w.ShowWindow(false) })
-				case trayCmdQuit:
-					logf("托盘菜单 → 退出程序")
-					t.quitProgram(w)
-				}
-			},
-		)
+			case trayCmdHide:
+				logf("托盘菜单 → 隐藏到托盘")
+				w.Dispatch(func() { w.ShowWindow(false) })
+			case trayCmdQuit:
+				logf("托盘菜单 → 退出程序")
+				t.quitProgram(w)
+			}
+		})
 
 		// 托盘回调消息从窗口过程漏下来，这里接住。
 		w.SetMessageHook(func(_ uintptr, msg, wp, lp uintptr) (uintptr, bool) {
@@ -327,7 +317,6 @@ func currentTray() *tray {
 	defer currentTrayMu.Unlock()
 	return currentTrayV
 }
-
 
 // quitProgram 从托盘菜单真正退出：先撤图标再结束消息循环。
 func (t *tray) quitProgram(w webview2.WebView) {

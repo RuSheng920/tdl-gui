@@ -32,4 +32,3 @@ var (
 
 // PortableBuild 报告本二进制是不是构建期就烧成便携版的。
 func PortableBuild() bool { return portableBuildMark != "" }
-

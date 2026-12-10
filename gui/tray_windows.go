@@ -245,15 +245,14 @@ func (t *tray) isWindowVisible() bool {
 }
 
 // 托盘动作回调由 runWindow 注入（让 tray 不依赖 webview 的具体类型）。
+// 左键单击图标也走 trayCmdShow 这一条命令，所以这里只需要一个命令回调。
 var (
-	trayActionMu   sync.Mutex
-	trayOnActivate func()
-	trayOnCommand  func(int)
+	trayActionMu  sync.Mutex
+	trayOnCommand func(int)
 )
 
-func setTrayActions(activate func(), command func(int)) {
+func setTrayActions(command func(int)) {
 	trayActionMu.Lock()
-	trayOnActivate = activate
 	trayOnCommand = command
 	trayActionMu.Unlock()
 }

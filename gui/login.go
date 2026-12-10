@@ -64,19 +64,6 @@ func (l *loginFlow) emit(ev loginEvent) {
 	l.app.hub.broadcast("login", ev)
 }
 
-// stageOf 返回当前登录阶段（空表示没有进行中的流程）。
-func (l *loginFlow) stageOf() string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.stage
-}
-
-func (l *loginFlow) busy() bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.cancel != nil
-}
-
 // start 开始一次登录。kind 为 "qr" 或 "code"。
 func (l *loginFlow) start(kind, phone string) error {
 	l.mu.Lock()

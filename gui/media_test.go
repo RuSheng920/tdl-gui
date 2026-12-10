@@ -70,8 +70,8 @@ func TestPreviewKind(t *testing.T) {
 	cases := map[string]string{
 		`Z:\tmp\a.JPG`:  "image",
 		"/tmp/a.webp":   "image",
-		"D:\\v\\b.Mp4":  "video",
-		"/tmp/c.mkv":    "video",
+		"D:\\v\\b.Mp4":  kindVideo,
+		"/tmp/c.mkv":    kindVideo,
 		"/tmp/note.txt": "",
 		"":              "",
 	}
@@ -88,7 +88,7 @@ func previewKindForTest(p string) string {
 	case isImageFile(p):
 		return "image"
 	case isVideoFile(p):
-		return "video"
+		return kindVideo
 	}
 	return ""
 }
