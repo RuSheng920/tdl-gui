@@ -1,3 +1,5 @@
+; Copyright (C) 2026 RuSheng920 — tdl-gui (AGPL-3.0-or-later), fork of github.com/iyear/tdl
+; SPDX-License-Identifier: AGPL-3.0-or-later
 ; tdl Windows 安装包（NSIS 3.x，Unicode）
 ;
 ; 由 scripts/build-setup.sh 调用，宏从命令行传入：
@@ -8,7 +10,9 @@
 ;   /DOUTFILE=<路径>           输出的 setup.exe
 ;   /DICON=<ico>               安装包/卸载程序图标
 ;
-; 载荷只有两个文件：tdl-gui.exe（便携版那个，带便携标记）和 tdl.exe（CLI）。
+; 载荷：tdl-gui.exe（GUI）、tdl.exe（CLI）、readme-cn.txt（说明）、
+; license.txt（AGPL-3.0 全文）、notice.txt（归属与改动清单）。
+; 后两个是协议要求：分发二进制必须同时给出许可证，装完的机器上要能读到。
 ; 安装版**不能**用便携标记那个 —— 装在 Program Files 下写不动，
 ; 而且「卸载后重装」不该把登录态一起带走。所以安装版调用时用 /DPORTABLE=0，
 ; 由 build-setup.sh 换成不带便携标记的二进制。
@@ -65,8 +69,10 @@ VIAddVersionKey "ProductName" "${PRODUCT_NAME}"
 VIAddVersionKey "FileDescription" "tdl Windows 安装程序"
 VIAddVersionKey "FileVersion" "${APP_VERSION}"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}"
-VIAddVersionKey "CompanyName" "tdl community build"
-VIAddVersionKey "LegalCopyright" "MIT License"
+VIAddVersionKey "CompanyName" "tdl-gui contributors"
+; 本程序是 AGPL-3.0（不是 MIT）。这一行以前写错了，装出来的 exe 属性页
+; 会声称自己是 MIT，和仓库里的 LICENSE 直接矛盾。
+VIAddVersionKey "LegalCopyright" "AGPL-3.0-or-later · tdl-gui (fork of iyear/tdl)"
 
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
@@ -109,6 +115,10 @@ Section "主程序（必需）" SEC_MAIN
   File "${PAYLOAD}\tdl-gui.exe"
   File "${PAYLOAD}\tdl.exe"
   File /oname=使用说明.txt "${PAYLOAD}\readme-cn.txt"
+  ; AGPL-3.0 §4/§5：分发二进制必须同时给出许可证全文。
+  ; 安装包以前不带 LICENSE，装完的机器上没有任何地方能看到协议原文。
+  File /oname=LICENSE.txt "${PAYLOAD}\license.txt"
+  File /oname=NOTICE.txt "${PAYLOAD}\notice.txt"
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
@@ -173,6 +183,8 @@ Section "Uninstall"
   Delete "$INSTDIR\${APP_EXE}"
   Delete "$INSTDIR\tdl.exe"
   Delete "$INSTDIR\使用说明.txt"
+  Delete "$INSTDIR\LICENSE.txt"
+  Delete "$INSTDIR\NOTICE.txt"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 

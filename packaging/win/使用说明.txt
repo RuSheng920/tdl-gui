@@ -1,4 +1,4 @@
-tdl Windows 图形界面版 0.22.0-win
+tdl Windows 图形界面版 0.1-win
 ==================================
 
 【两种版本，按需选一个】
@@ -107,8 +107,8 @@ SHA256  __TDG_SHA256__
 * Windows SmartScreen 可能提示「未知发布者」→「更多信息」→「仍要运行」。
 * 个别杀软（尤其某些国产杀软）会因为「Go 编译的、无签名、会联网」而误报，
   典型提示是 Heur/Gen、Trojan.Generic 之类。这是误报，可以把 exe 加入信任区。
-* 在意的话就自己编：源码在 github.com/iyear/tdl，
-  跑 scripts/build-win.sh 即可复现同样产物。
+* 在意的话就自己编：源码在 github.com/RuSheng920/tdl-gui
+  （上游是 github.com/iyear/tdl），跑 scripts/build-win.sh 即可复现同样产物。
 
 
 【卸载】
@@ -126,3 +126,14 @@ SHA256  __TDG_SHA256__
 - 只监听 127.0.0.1，带一次性令牌；同一数据目录只允许一个实例。
 - 第二个实例：已有实例开着窗口时，把那个窗口提到前台（不会另外开浏览器标签页）；
   已有实例是浏览器模式时，才打开它的地址。
+
+
+【协议与源码】
+本程序是 AGPL-3.0-or-later，不是 MIT。装完之后安装目录里有：
+  LICENSE.txt  协议全文
+  NOTICE.txt   上游归属、本仓库新增了哪些文件、改了上游哪些文件
+上游项目是 github.com/iyear/tdl，作者 iyear 与贡献者，那部分著作权归他们。
+本仓库（github.com/RuSheng920/tdl-gui）新增了图形界面、诊断、打包等，
+著作权归本仓库作者。
+AGPL 第 13 条：如果你把这个程序的修改版当网络服务给别人用，必须提供源码。
+程序里「设置 → 关于」页面也直接给了上面两个地址。

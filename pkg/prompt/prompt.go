@@ -1,3 +1,10 @@
+// Copyright (C) 2026 RuSheng920
+//
+// This file is part of tdl-gui, a fork of tdl that adds a Windows desktop GUI.
+// It is original work written for the fork, not derived from upstream tdl.
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Package prompt provides terminal prompts that keep working when stdin is not
 // a real TTY (e.g. when tdl is driven by an Android GUI wrapper through pipes).
 //

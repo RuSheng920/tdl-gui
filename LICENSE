@@ -1,3 +1,18 @@
+tdl-gui — a fork of tdl that adds a Windows desktop GUI.
+
+Copyright (C) 2026 RuSheng920 — original work added by this fork.
+Copyright (C) iyear and contributors — upstream tdl, https://github.com/iyear/tdl
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. It comes with ABSOLUTELY NO WARRANTY. See the license text
+below, and NOTICE for the per-file authorship split.
+
+--------------------------------------------------------------------------
+
                     GNU AFFERO GENERAL PUBLIC LICENSE
                        Version 3, 19 November 2007
 

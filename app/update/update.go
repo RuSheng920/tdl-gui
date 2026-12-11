@@ -1,3 +1,11 @@
+// Copyright (C) iyear and contributors — upstream tdl (AGPL-3.0).
+// Copyright (C) 2026 RuSheng920 — changes for the tdl-gui fork.
+//
+// Modified by RuSheng920 in 2026 for tdl-gui: see NOTICE section 4.
+// Upstream: https://github.com/iyear/tdl (fork point 70c561c).
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package update
 
 import (

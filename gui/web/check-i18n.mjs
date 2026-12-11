@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+/* Copyright (C) 2026 RuSheng920 — tdl-gui (AGPL-3.0-or-later), fork of github.com/iyear/tdl */
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* check-i18n.mjs — verify gui/web/i18n.json against gui/web/app.js + index.html.
  *
  * No dependencies. Usage:

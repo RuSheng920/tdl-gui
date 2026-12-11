@@ -1,3 +1,10 @@
+// Copyright (C) 2026 RuSheng920
+//
+// This file is part of tdl-gui, a fork of tdl that adds a Windows desktop GUI.
+// It is original work written for the fork, not derived from upstream tdl.
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package gui
 
 // 消息媒体类型（msgItem.Kind 的取值）。

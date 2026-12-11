@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 RuSheng920 — tdl-gui (AGPL-3.0-or-later), fork of github.com/iyear/tdl
+# SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # 一条命令构建 tdl 的 Windows 发行包（纯 Go 交叉编译，不需要 Windows 机器）。
 #

@@ -1,3 +1,10 @@
+// Copyright (C) 2026 RuSheng920
+//
+// This file is part of tdl-gui, a fork of tdl that adds a Windows desktop GUI.
+// It is original work written for the fork, not derived from upstream tdl.
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Package gui 是 tdl GUI 的 Web 前端 + 窗口外壳。
 //
 // 本文件（shell.go）只放平台无关的窗口契约：RunWindow 是后端唯一需要调用的入口，

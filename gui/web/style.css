@@ -1,3 +1,5 @@
+/* Copyright (C) 2026 RuSheng920 — tdl-gui (AGPL-3.0-or-later), fork of github.com/iyear/tdl */
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* ============================================================
    tdl GUI — single stylesheet, no build step, no external assets
 
@@ -990,6 +992,9 @@ html[data-theme="light"] .ava-failed { --ava-failed-fill: #b5303d; }
 .about-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px dashed var(--border); }
 .about-item span { color: var(--faint); font-size: var(--fs-sm); }
 .about-item b { font-size: var(--fs-base); font-weight: 500; font-family: var(--mono); word-break: break-all; }
+/* 「关于」里的源码/上游链接：走 /api/open 交给系统浏览器，所以是 <a> 但不当普通链接用 */
+.about-link { color: var(--accent); text-decoration: none; cursor: pointer; }
+.about-link:hover { text-decoration: underline; }
 
 /* ============================================================
    Doctor page

@@ -7,3 +7,12 @@
 *.md linguist-generated=false
 *.md linguist-documentation=false
 *.md linguist-detectable=true
+
+# third_party 是别人的 MIT 代码（vendored WebView2 绑定），不该算进本仓库的
+# 语言统计——否则 GitHub 会把别人的 Go 行数记到本 fork 头上，原创性反而被稀释。
+third_party/** linguist-vendored=true
+
+# 协议与归属文件是纯文本，别让 GitHub 当二进制或忽略掉。
+LICENSE  text eol=lf
+NOTICE   text eol=lf
+VERSION  text eol=lf

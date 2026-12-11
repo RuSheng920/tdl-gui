@@ -1,0 +1,146 @@
+tdl-gui
+=======
+
+This project is a fork of tdl (https://github.com/iyear/tdl).
+It is licensed under the GNU Affero General Public License, version 3
+or (at your option) any later version. See LICENSE for the full text.
+
+--------------------------------------------------------------------------------
+1. Upstream work
+--------------------------------------------------------------------------------
+
+tdl — Telegram Downloader
+Copyright (C) iyear and contributors
+https://github.com/iyear/tdl
+License: AGPL-3.0
+
+The fork point is upstream commit 70c561c0a6d44d8d7fffdea14988fc4104bc56d2
+("feat(cmd): add 'tdl update' for self-update (#1342)", 2026-08-29).
+
+Every file that existed upstream and is still present here is derived from
+that work and remains under the upstream copyright. Files that this fork has
+modified carry a notice at the top of the file stating that they were changed,
+by whom, and when — as required by AGPL-3.0 section 5(a).
+
+--------------------------------------------------------------------------------
+2. Original work contributed by this fork
+--------------------------------------------------------------------------------
+
+Copyright (C) 2026 RuSheng920
+
+The following is new work created for this fork and is not derived from
+upstream tdl. Each file listed below carries an SPDX license identifier and a
+copyright notice in its header.
+
+  Windows desktop GUI (the entire `gui` package and its web front end)
+    gui/*.go
+    gui/web/app.js
+    gui/web/index.html
+    gui/web/style.css
+    gui/web/i18n.json
+    gui/web/check-i18n.mjs
+    gui/web/icon.png
+    gui/API.md
+    main_gui.go
+    console_windows.go
+    cmd/gui.go
+    cmd/doctor.go
+
+  Small upstream extensions written for this fork
+    app/login/preflight.go
+    core/downloader/chunk.go
+    core/util/netcheck/netcheck.go
+    pkg/prompt/prompt.go
+
+  Tests written for this fork
+    app/login/login_test.go
+    core/downloader/chunk_test.go
+    core/tmedia/photo_test.go
+    core/uploader/uploader_test.go
+    gui/chats_test.go
+    gui/fs_test.go
+    gui/lock_test.go
+    gui/media_test.go
+    gui/messages_test.go
+    gui/settings_test.go
+    gui/shell_test.go
+    gui/tasks_test.go
+    pkg/consts/consts_test.go
+    pkg/prompt/prompt_test.go
+
+  Windows packaging and release tooling
+    assets/win/icon.ico
+    assets/win/icon.png
+    assets/win/rsrcgen/main.go
+    packaging/win/installer.nsi
+    packaging/win/使用说明.txt
+    scripts/build-win.sh
+    scripts/build-setup.sh
+    VERSION
+
+  Fork documentation
+    docs/windows-gui.md
+    docs/release-notes.md
+    README.md (fork-specific sections)
+    README_zh.md (fork-specific sections)
+    .github/dependabot.yml
+    .github/workflows/*.yml
+
+Files under `third_party/` are third-party code, not part of this fork; see
+section 3.
+
+--------------------------------------------------------------------------------
+3. Third-party components bundled in this repository
+--------------------------------------------------------------------------------
+
+  third_party/webview2
+    A vendored copy of github.com/jchv/go-webview2 and the Microsoft
+    WebView2Loader redistributables.
+    Copyright (C) Microsoft Corporation and the go-webview2 authors.
+    License: MIT — see third_party/webview2/LICENSE and
+    third_party/webview2/webviewloader/sdk/LICENSE.txt.
+
+  Go module dependencies
+    Declared in go.mod / go.sum and fetched at build time, not vendored here.
+    Each module keeps its own license in the module cache.
+
+--------------------------------------------------------------------------------
+4. Changes relative to upstream
+--------------------------------------------------------------------------------
+
+Summary of what this fork changed, for AGPL-3.0 section 5(a):
+
+  * Added a Windows desktop GUI (`gui/`, `main_gui.go`, `cmd/gui.go`) served
+    over a loopback HTTP API with an embedded web front end.
+  * Added `cmd/doctor.go`, a network/clock diagnostics command.
+  * Added `app/login/preflight.go` (pre-login environment checks).
+  * Added `core/downloader/chunk.go` (chunk-level download accounting) and
+    modified the downloader, iterators and progress reporting to use it.
+  * Added `core/util/netcheck/netcheck.go` (DC reachability probing).
+  * Added `pkg/prompt/prompt.go` (non-interactive prompt plumbing).
+  * Modified `app/dl/*`, `app/up/*`, `app/login/*`, `app/chat/ls.go`,
+    `app/migrate/migrate.go`, `app/update/*`, `cmd/root.go`,
+    `core/downloader/*`, `core/tmedia/photo.go`, `core/uploader/uploader.go`,
+    `core/util/netutil/netutil.go`, `pkg/consts/{consts,path}.go` and `main.go`
+    to expose the behaviour above through the GUI and to make the CLI work
+    from a windowed binary.
+  * Removed upstream files this fork does not use: the Dockerfile, the Hugo
+    documentation site, the install scripts, `hack/`, and several GitHub
+    Actions workflows. Removals are listed in the commit "chore: 清掉上游
+    残留与本 fork 用不到的文件".
+  * Changed the default branch to `main` and the version string to `0.1-win`.
+
+Per-file modification notices are in the source files themselves.
+
+--------------------------------------------------------------------------------
+5. Source availability
+--------------------------------------------------------------------------------
+
+AGPL-3.0 section 13 requires that users interacting with this program over a
+network be offered its Corresponding Source. The GUI serves its source offer
+in the Settings → About panel, which points at:
+
+  https://github.com/RuSheng920/tdl-gui
+
+The complete source of every binary distributed from this repository is that
+repository, at the tag matching the binary's version.

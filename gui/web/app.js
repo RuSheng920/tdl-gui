@@ -1,6 +1,12 @@
 'use strict';
+/* Copyright (C) 2026 RuSheng920 — tdl-gui (AGPL-3.0-or-later), fork of github.com/iyear/tdl */
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* tdl GUI front end — vanilla JS, hash routing, SSE driven.
    Contract: tdl/gui/API.md. No external requests, no build step. */
+
+/* AGPL-3.0 要求界面上能拿到源码和协议出处，这两个地址就是给用户点的。 */
+const SOURCE_URL = 'https://github.com/RuSheng920/tdl-gui';
+const UPSTREAM_URL = 'https://github.com/iyear/tdl';
 
 /* ------------------------------------------------------------------ */
 /* tiny helpers                                                       */
@@ -1878,6 +1884,16 @@ function viewSettings() {
             (st.dataDirError ? esc(t('settings.about.dataDirError', { msg: st.dataDirError })) : '') + '</div></div>' +
         '<div class="about-item" style="grid-column:1/-1"><span>' + esc(t('settings.about.account')) + '</span><b id="aboutAccount">' +
           esc(st.user ? (st.user.username ? '@' + st.user.username : String(st.user.id)) : t('topbar.account.guest')) + '</b></div>' +
+        // AGPL-3.0 §13：跑网络服务的一方必须能拿到源码，界面里就要给出这条路。
+        // 用 data-act="openURL" 走 /api/open，别用 target="_blank"——WebView2 没有
+        // 接 NewWindowRequested，点了会在同一个窗口里把界面顶掉。
+        '<div class="about-item"><span>' + esc(t('settings.about.license')) + '</span><b>AGPL-3.0-or-later</b></div>' +
+        '<div class="about-item"><span>' + esc(t('settings.about.source')) + '</span>' +
+          '<b><a class="about-link" role="button" tabindex="0" data-act="openURL" data-url="' + esc(SOURCE_URL) + '" href="' + esc(SOURCE_URL) + '">' +
+          esc(SOURCE_URL.replace(/^https:\/\//, '')) + '</a></b></div>' +
+        '<div class="about-item" style="grid-column:1/-1"><span>' + esc(t('settings.about.upstream')) + '</span>' +
+          '<b><a class="about-link" role="button" tabindex="0" data-act="openURL" data-url="' + esc(UPSTREAM_URL) + '" href="' + esc(UPSTREAM_URL) + '">' +
+          esc(UPSTREAM_URL.replace(/^https:\/\//, '')) + '</a></b></div>' +
       '</div>' +
     '</div></section>' +
   '</div>';
@@ -2725,6 +2741,15 @@ const ACTIONS = {
     const mode = el.dataset.mode === 'dir' ? 'dir' : 'file';
     if (!path) return;
     api('/api/open', { method: 'POST', body: { path: path, mode: mode } }).catch(failToast);
+  },
+
+  /* 外链统一走这里：交回 Go 侧用系统默认浏览器打开。
+     前端自己 window.open 或 target="_blank" 在 WebView2 里要么被吞掉，
+     要么把当前界面导航走（NewWindowRequested 没接线）。 */
+  openURL(el) {
+    const url = el.dataset.url;
+    if (!url) return;
+    api('/api/open', { method: 'POST', body: { path: url, mode: 'url' } }).catch(failToast);
   },
 
   copyError(el) {

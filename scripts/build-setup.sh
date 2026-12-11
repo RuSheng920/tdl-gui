@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 RuSheng920 — tdl-gui (AGPL-3.0-or-later), fork of github.com/iyear/tdl
+# SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # 构建 Windows 发行版：一份安装包（setup）+ 一份绿色版（portable zip）。
 #
@@ -114,6 +116,11 @@ cp "$DIST/tdl.exe" "$PAYLOAD/"
 # 使用说明直接从源文件取（zip 里已经没有它了）。
 cp "$ROOT/packaging/win/使用说明.txt" "$PAYLOAD/readme-cn.txt"
 
+# AGPL-3.0：安装包里必须带协议全文和归属说明（装完的机器上要能读到）。
+# 文件名用 ASCII，安装时再用 /oname 改回能看的中文/大写名。
+cp "$ROOT/LICENSE" "$PAYLOAD/license.txt"
+cp "$ROOT/NOTICE" "$PAYLOAD/notice.txt"
+
 # 说明里的体积/校验值占位符按本次产物填。
 install_size="$(stat -c%s "$PAYLOAD/tdl-gui.exe")"
 install_sha="$(sha256sum "$PAYLOAD/tdl-gui.exe" | cut -d' ' -f1)"
@@ -127,7 +134,10 @@ fi
 _gui_sz=$(stat -c%s "$PAYLOAD/tdl-gui.exe")
 _cli_sz=$(stat -c%s "$PAYLOAD/tdl.exe")
 _doc_sz=$(stat -c%s "$PAYLOAD/readme-cn.txt")
-ESTIMATED_KB=$(awk -v a="$_gui_sz" -v b="$_cli_sz" -v c="$_doc_sz" 'BEGIN{printf "%d", (a+b+c)/1024}')
+_lic_sz=$(stat -c%s "$PAYLOAD/license.txt")
+_not_sz=$(stat -c%s "$PAYLOAD/notice.txt")
+ESTIMATED_KB=$(awk -v a="$_gui_sz" -v b="$_cli_sz" -v c="$_doc_sz" -v d="$_lic_sz" -v e="$_not_sz" \
+  'BEGIN{printf "%d", (a+b+c+d+e)/1024}')
 
 # makensis 3.08（Debian 构建）遇到长路径会段错误：
 # 脚本路径超过 ~80 字符时必崩（在「Processing default plugins」那一步），

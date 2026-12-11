@@ -105,12 +105,34 @@ whether you are a premium user**.
 
 ![](docs/assets/img/preview.gif)
 
-## Credits
+## Credits and authorship
 
-Built on [iyear/tdl](https://github.com/iyear/tdl) by [iyear](https://github.com/iyear) and
-its [contributors](https://github.com/iyear/tdl/graphs/contributors). The GUI layer is the
-only part this fork adds.
+**Upstream** — [iyear/tdl](https://github.com/iyear/tdl) by [iyear](https://github.com/iyear)
+and its [contributors](https://github.com/iyear/tdl/graphs/contributors). Copyright on the
+original codebase remains theirs. This fork is based on upstream commit `70c561c`.
+
+**This fork** — Copyright (C) 2026 RuSheng920. The following is new work written
+for this repository, not inherited from upstream:
+
+- the entire Windows desktop GUI (`gui/`, `gui/web/`, `main_gui.go`, `cmd/gui.go`) — the
+  HTTP/SSE API, the task scheduler, the chat browser, the media pipeline, the embedded web
+  front end and its i18n
+- `cmd/doctor.go` and `core/util/netcheck` (DC reachability, DNS and clock-skew diagnostics)
+- `core/downloader/chunk.go` (chunk-level accounting) and the downloader changes built on it
+- `pkg/prompt` and `app/login/preflight.go` (non-interactive prompt plumbing, pre-login checks)
+- the Windows packaging chain: `assets/win/rsrcgen` (PE resources generated from `VERSION`),
+  `packaging/win/installer.nsi`, `scripts/build-win.sh`, `scripts/build-setup.sh`
+- every `*_test.go` listed in `NOTICE` section 2
+
+Per-file headers state which of the two applies: files created here carry
+`SPDX-License-Identifier: AGPL-3.0-or-later` and a fork copyright, files modified from
+upstream additionally carry the upstream copyright and an "as changed" notice.
+
+See [NOTICE](NOTICE) for the full file-level inventory.
 
 ## LICENSE
 
-AGPL-3.0 License — see [LICENSE](LICENSE).
+AGPL-3.0-or-later — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+Because this is AGPL-3.0, anyone who runs a modified version as a network service must
+offer its source. The GUI points at this repository for exactly that reason.

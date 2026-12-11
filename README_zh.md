@@ -101,11 +101,33 @@ bash scripts/build-win.sh
 
 ![](docs/assets/img/preview.gif)
 
-## 致谢
+## 致谢与作者
 
-基于 [iyear/tdl](https://github.com/iyear/tdl)，作者 [iyear](https://github.com/iyear)
-与[贡献者](https://github.com/iyear/tdl/graphs/contributors)。本仓库只加了图形界面这一层。
+**上游** —— [iyear/tdl](https://github.com/iyear/tdl)，作者 [iyear](https://github.com/iyear)
+与[贡献者](https://github.com/iyear/tdl/graphs/contributors)。原代码库的著作权归他们所有。
+本 fork 基于上游提交 `70c561c`。
+
+**本 fork** —— Copyright (C) 2026 RuSheng920。下面这些是本仓库新写的，不是从上游
+继承来的：
+
+- 整个 Windows 桌面图形界面（`gui/`、`gui/web/`、`main_gui.go`、`cmd/gui.go`）——HTTP/SSE
+  接口、任务调度、聊天浏览、媒体管线、内嵌网页前端及其多语言
+- `cmd/doctor.go` 与 `core/util/netcheck`（DC 可达性、DNS、时钟偏移诊断）
+- `core/downloader/chunk.go`（分块进度核算）以及建立在其上的下载器改动
+- `pkg/prompt` 与 `app/login/preflight.go`（非交互式输入管道、登录前检查）
+- Windows 打包链：`assets/win/rsrcgen`（从 `VERSION` 生成 PE 资源）、
+  `packaging/win/installer.nsi`、`scripts/build-win.sh`、`scripts/build-setup.sh`
+- `NOTICE` 第 2 节列出的全部 `*_test.go`
+
+每个文件开头的版权头会说明属于哪一类：本仓库新建的文件带
+`SPDX-License-Identifier: AGPL-3.0-or-later` 和 fork 版权行；改自上游的文件额外保留上游
+版权行和「已修改」声明。
+
+完整的逐文件清单见 [NOTICE](NOTICE)。
 
 ## 协议
 
-AGPL-3.0 License —— 见 [LICENSE](LICENSE)。
+AGPL-3.0-or-later —— 见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
+
+因为是 AGPL-3.0，任何把修改版当网络服务跑的人都要提供源码。图形界面里给出本仓库地址，
+就是为了满足这一条。

@@ -1,3 +1,10 @@
+// Copyright (C) 2026 RuSheng920
+//
+// This file is part of tdl-gui, a fork of tdl that adds a Windows desktop GUI.
+// It is original work written for the fork, not derived from upstream tdl.
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Command rsrcgen 生成 tdl Windows 可执行文件的资源：图标、应用清单、版本信息。
 //
 // 在 Linux 上就能跑，产出三样东西（全部相对于 tdl 模块根目录）：
@@ -211,8 +218,8 @@ func buildVersionInfo(ver, name string) version.Info {
 	for k, v := range map[string]string{
 		version.ProductName:      productName(name),
 		version.FileDescription:  "tdl - Telegram Downloader",
-		version.CompanyName:      "iyear",
-		version.LegalCopyright:   "AGPL-3.0 · github.com/iyear/tdl",
+		version.CompanyName:      "tdl-gui contributors",
+		version.LegalCopyright:   "AGPL-3.0-or-later · tdl-gui, fork of github.com/iyear/tdl",
 		version.OriginalFilename: name + ".exe",
 		version.InternalName:     name,
 		version.Comments:         comments(name),
